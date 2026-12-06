@@ -13,7 +13,8 @@ export default defineConfig(({ mode }) => {
       tailwind(),
       {
         name: "public-origin",
-        transformIndexHtml: { order: "pre", handler: html => html.replaceAll("__PUBLIC_ORIGIN__", origin?.origin ?? "") },
+        // Run after Vite resolves HTML assets so a relative canonical "/" stays a URL.
+        transformIndexHtml: { order: "post", handler: html => html.replaceAll("https://build-origin.invalid", origin?.origin ?? "") },
       },
     ],
     server: {
