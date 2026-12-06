@@ -1,6 +1,32 @@
 # World Markets Globe
 
+[![CI](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml/badge.svg)](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml)
+
 An interactive globe with a searchable directory of 249 ISO-coded countries and territories and five additional map areas. Select a place to center its outline and see its market details. The app tracks equity-market records in 172 countries and territories, including regional exchanges and venues whose current equity listings are unconfirmed. The default configuration retrieved 93 quotes across 89 jurisdictions in the last coverage check. Each quote shows its provider and observation date. [Country-by-country coverage](docs/coverage.md)
+
+![World Markets Globe dashboard with the globe, market directory and session timeline](docs/overview.jpg)
+
+## Features
+
+- Select a country on the globe or find it in the directory to center its boundaries and inspect its exchanges.
+- Filter by session status and region, inspect benchmark changes and share a market through its URL.
+- Explore exchange-local holidays, early closes, lunch breaks and the UTC session timeline.
+- Read each quote's provider and observation time, including when a feed goes stale.
+- Use the WebGL globe or its Canvas fallback, with locally stored display preferences.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Feeds[Providers and exchange bulletins] --> Poller[Express poller]
+    Poller --> Cache[Latest observations in memory]
+    Poller --> SQLite[(SQLite)]
+    SQLite -->|Restore on startup| Cache
+    Calendars[Exchange calendars] --> API[REST and SSE]
+    Cache --> API
+    API --> UI[React dashboard]
+    UI --> Globe[Three.js or Canvas globe]
+```
 
 ## Run locally
 
@@ -17,12 +43,13 @@ Open [the development app](http://127.0.0.1:5173/). Vite proxies API and event-s
 | --- | --- |
 | `npm run dev` | Start React and Express with hot reload |
 | `npm run demo` | Start explicitly labelled development fixtures in a separate in-memory database |
-| `npm test` | Run calendar and normalisation regression tests |
+| `npm test` | Run unit, geography, API, SSE and SQLite recovery tests |
+| `npm run test:e2e` | Build the client and exercise WebGL and Canvas in Playwright Chromium |
 | `npm run check:symbols` | Request history for every configured symbol, validate the response, and flag missing or stale feeds |
 | `npm run build` | Type-check and build both workspaces |
 | `npm start` | Serve the built frontend and API on [port 4100](http://127.0.0.1:4100/) |
 
-Stop the development processes before starting the production server on the same port. The default bind address is loopback. For a hosted Node deployment, set `HOST=0.0.0.0`, supply a persistent disk for SQLite, and configure the reverse proxy to stream SSE without buffering.
+Install the test browser once with `npx playwright install chromium`. On a minimal Linux host use `npx playwright install --with-deps chromium`.
 
 ## Configuration
 
@@ -33,6 +60,8 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | `PORT` / `HOST` | Express listen port and address |
 | `SQLITE_PATH` | Persistent database path, relative to the repository root or absolute. Default is `server/data/markets.sqlite` |
 | `TRUST_PROXY` | Default `false`. Prefer trusted proxy IPs or CIDRs (comma separated). A hop count is supported on fixed-length paths; `true` means one hop. Restrict direct access to Express and configure the edge to overwrite forwarded headers. Rate limits use the resulting client IP. |
+| `MAX_SSE_CLIENTS` / `MAX_SSE_PER_IP` | Concurrent stream limits per server (1000) and per client IP (10) |
+| `PUBLIC_ORIGIN` | Build-time public HTTP(S) origin for absolute canonical and social preview URLs. Local builds use relative URLs. |
 | `CORS_ORIGIN` | Comma-separated browser origins allowed to read the API |
 | `MOCK_MODE` | Enable development fixtures. Requires `NODE_ENV=development` |
 | `TWELVE_DATA_KEY`, `FINNHUB_KEY`, `POLYGON_KEY` | Optional server-side failover credentials. Index coverage depends on the provider account and symbol mapping |
@@ -42,6 +71,24 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 The [market registry](server/src/markets.config.ts) includes [eastern](server/src/coverage.east.ts) and [western](server/src/coverage.west.ts) venue directories. Entries identify the jurisdiction, venue, benchmark where available, local time zone, and source. Countries sharing a regional exchange display its shared benchmark. Directory entries can be selected even when a quote or trading calendar is unavailable.
 
 The default feeds use Yahoo Finance and published exchange or federation data. Exchange bulletins supply dated daily closes. For additional national benchmarks, request stock-index historical API access from [Trading Economics](https://tradingeconomics.com/api/pricing.aspx). Its observations are labelled indicative. For a backup on existing mapped indices, [Twelve Data](https://twelvedata.com/register) offers a basic account. Entitlements vary by instrument and plan. Copy the credential into the matching variable in the root `.env` and restart Express. Credentials stay server-side.
+
+## Deployment
+
+For a Node deployment, set `PUBLIC_ORIGIN` to the site's public origin before building. Run `npm ci`, `npm run build` and `npm start`. Set `HOST=0.0.0.0` inside containers or when the platform needs an external bind. Set `SQLITE_PATH` to a writable persistent disk. Keep one server process per database.
+
+With Docker Compose, configure provider credentials in the environment or the root `.env` and run `docker compose up --build -d`. The bundled service binds to all interfaces inside the container, exposes port 4100 on the host's loopback interface and persists SQLite in the `markets` volume. Check `docker compose ps` for health. A reverse proxy on the host can forward HTTPS traffic to this port.
+
+Set `TRUST_PROXY` to the addresses or CIDRs of the actual proxy chain and restrict direct access to the backend. Disable proxy buffering for `/api/events` and allow idle intervals longer than the 15-second heartbeat. Hashed assets can be cached for a year. Preserve the server's cache headers for HTML and API responses.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Quotes or sessions look old | Inspect the observation time, provider status at `/api/status` and the supported calendar range. Demo mode is identified in the UI. |
+| Streams reconnect or pause | Check buffering and idle timeouts. HTTP 429 can mean a per-IP cap or API rate limit. HTTP 503 on the events route means the global stream cap was reached. Verify proxy trust before increasing limits. |
+| Cache disappears after redeploy | Check the volume mount, the server user's write access and `SQLITE_PATH`. Demo mode uses memory. |
+| Port already in use | Stop the development server or set a different `PORT` before launching. |
+| Share cards lack an image | Set the public origin at build time, rebuild and verify that the resulting absolute `/og.jpg` URL is accessible to crawlers. |
 
 ## Using the globe
 
@@ -53,7 +100,7 @@ The timeline uses UTC midnight boundaries. Sessions that cross midnight appear o
 
 ## Coverage and maintenance
 
-Exchange calendar exceptions cover 2026 and selected year-end carryovers. Refresh them annually and after special exchange notices. Several venues use randomized auction times, and the registry rounds these to scheduled boundaries. The source notes identify provisional closures, including year-end sessions and Egypt's calendar sources.
+Verified calendar ranges vary by venue. The NYSE and the exported coverage calendars extend through 2027. The [calendar audit](NOTES.md) lists outstanding exchanges and their cutoffs. Refresh them annually and after special exchange notices. Several venues use randomized auction times, and the registry rounds these to scheduled boundaries. The source notes identify provisional closures, including year-end sessions and Egypt's calendar sources.
 
 - [Americas and European exchange sources](docs/atlantic.md)
 - [Asia-Pacific, Middle Eastern and African exchange sources](docs/eastern.md)
@@ -62,3 +109,7 @@ Exchange calendar exceptions cover 2026 and selected year-end carryovers. Refres
 - [Architecture and API](docs/architecture.md)
 
 Data may be delayed. For information only, not financial advice.
+
+## License and attribution
+
+The application is licensed under the [MIT license](LICENSE). Bundled flag-icons assets carry their [own MIT license](client/public/flags/LICENSE). Market data is subject to provider terms. The dashboard footer links to the privacy and data page.
