@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { SaveMarket } from "./AccountControls";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ListFilter,
@@ -151,6 +152,7 @@ function Details({ m, now }: { m: Market; now: number }) {
             </p>
           </div>
         </div>
+        <SaveMarket key={m.id} id={m.id} />
         <div className="detail-status">
           <Badge m={m} />
           <span>{countdown(m, now)}</span>

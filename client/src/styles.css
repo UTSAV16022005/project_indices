@@ -1509,6 +1509,22 @@ footer img {
   .layer-wrap > .small-button span { display: none; }
   .globe-card .panel-head { padding-inline: 8px; }
 }
+.account-link, .save-market {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.account-link:hover, .save-market:hover { text-decoration: underline; }
+.save-market { margin: 10px 0 2px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; }
+@media (max-width: 700px) {
+  .account-link { min-height: 32px; padding-inline: 4px; }
+  .account-link span { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,

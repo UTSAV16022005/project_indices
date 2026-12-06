@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
-        input: { overview: "index.html", privacy: "privacy-and-data/index.html" },
+        input: { overview: "index.html", privacy: "privacy-and-data/index.html", account: "login/index.html" },
         output: {
           manualChunks(id) {
             if (id.includes("/node_modules/three/")) return "three";

@@ -21,6 +21,7 @@ import { useStore, connect } from "./state";
 import { Globe } from "./Globe";
 import { Directory } from "./Directory";
 import { Timeline } from "./Timeline";
+import { AccountLink } from "./AccountControls";
 import { shortName, signed } from "./format";
 import { motion, useReducedMotion } from "framer-motion";
 const MarketGlobe = memo(Globe),
@@ -202,6 +203,7 @@ export function App() {
                   : "Connecting"}
             </span>
             <span className="nav-divider" />
+            <AccountLink />
             <button
               className="nav-icon"
               title={s.light ? "Dark theme" : "Light theme"}

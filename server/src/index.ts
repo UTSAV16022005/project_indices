@@ -1,4 +1,5 @@
 import { demo, root } from "./env.js";
+import { accounts, closeAccounts } from "./accounts.js";
 import express from "express";
 import compression from "compression";
 import helmet from "helmet";
@@ -270,6 +271,7 @@ app.use(
     legacyHeaders: false,
   }),
 );
+app.use("/api/account", accounts);
 app.get("/api/markets", (_, res) => res.json(snapshot()));
 app.get("/api/markets/:id/intraday", (req, res) => {
   const m = markets.find((m) => m.id === req.params.id);
@@ -379,7 +381,8 @@ function stop() {
   clearInterval(pollTimer);
   clearInterval(heartbeat);
   for (const c of clients) c.end();
-  server.close(() => {
+  server.close(async () => {
+    await closeAccounts();
     closeDb();
     process.exit(0);
   });
