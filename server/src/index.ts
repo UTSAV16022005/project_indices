@@ -2,7 +2,7 @@ import { demo, root } from "./env.js";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import pino from "pino";
 import { DateTime } from "luxon";
 import { resolve } from "node:path";
@@ -26,6 +26,16 @@ import { demoQuote } from "./demo.js";
 const log = pino(),
   app = express(),
   clients = new Set<express.Response>();
+function connectionLimit(name: string, fallback: number) {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1) throw Error(name + " must be a positive integer");
+  return value;
+}
+const maxClients = connectionLimit("MAX_SSE_CLIENTS", 1000);
+const maxPerIp = connectionLimit("MAX_SSE_PER_IP", 10);
+const connectionsByIp = new Map<string, number>();
 const checked = new Map<string, string>(),
   issues = new Map<string, string>(),
   retry = new Map<string, number>(),
@@ -295,6 +305,23 @@ app.get("/api/status", (_, res) =>
   }),
 );
 app.get("/api/events", (req, res) => {
+  const ip = ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown");
+  if (clients.size >= maxClients) {
+    res.status(503).json({ error: "Stream capacity reached" });
+    return;
+  }
+  const count = connectionsByIp.get(ip) ?? 0;
+  if (count >= maxPerIp) {
+    res.status(429).json({ error: "Too many streams for this client" });
+    return;
+  }
+  connectionsByIp.set(ip, count + 1);
+  res.once("close", () => {
+    clients.delete(res);
+    const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+    if (remaining) connectionsByIp.set(ip, remaining);
+    else connectionsByIp.delete(ip);
+  });
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache, no-transform",
@@ -304,7 +331,6 @@ app.get("/api/events", (req, res) => {
   res.flushHeaders();
   clients.add(res);
   event(res, "snapshot", snapshot());
-  req.on("close", () => clients.delete(res));
 });
 app.use("/api", (_, res) =>
   res.status(404).json({ error: "Unknown API endpoint" }),
