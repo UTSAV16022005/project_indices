@@ -20,3 +20,5 @@ Reviewed on 22 November 2026. All times below are local wall times for the index
 | Borsa İstanbul, Turkey | 10:00–18:00 continuous trading. Half days end continuous trading at 12:30 before the closing phase. | [Hours](https://www.borsaistanbul.com/en/markets/equity-market/trading-hours) · [Equity holiday schedule](https://www.borsaistanbul.com/files/equity-market-2026-holiday-schedule.pdf) |
 
 Holiday exceptions are date-specific through December 2026 plus New Year's Day 2027. Refresh the exchange calendars before the 2027 trading year. Unscheduled closures, circuit breakers and subsequent notices can supersede the published schedule. The Chilean exchange renders its annual holiday table dynamically, so the local calendar uses the national holidays and year-end closure as a fallback.
+
+The NYSE closure dates and shortened November 26 session for 2027 follow the exchange’s published cash-equity schedule. [NYSE holidays and trading hours](https://www.nyse.com/trade/hours-calendars)

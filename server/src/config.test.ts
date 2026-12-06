@@ -54,3 +54,23 @@ test("registry IDs are unique and date overrides can open a Sunday in Mumbai", (
     "LIVE",
   );
 });
+
+test("next-year schedules have bounded, year-specific holiday coverage or expire safely", () => {
+  const year = new Date().getUTCFullYear() + 1;
+  for (const m of markets.filter(m => m.sessions.length)) {
+    assert.ok(m.calendarRange, m.id + " lacks an audited date range");
+    const january = DateTime.fromObject({ year, month: 1, day: 1 }, { zone: m.timezone });
+    if (m.calendarRange[1] < january.toISODate()!) {
+      assert.equal(hours(m, january, "REGULAR").status, "UNKNOWN", m.id);
+      continue;
+    }
+    assert.ok(m.calendarRange[0] <= year + "-01-01" && m.calendarRange[1] >= year + "-12-31", m.id);
+    assert.ok(m.holidays.some(d => d.startsWith(year + "-") && !d.endsWith("-01-01")), m.id);
+  }
+});
+
+test("NYSE calendar covers the 2027 Christmas closure and Thanksgiving early close", () => {
+  const ny = markets.find(m => m.id === "usa")!;
+  assert.equal(hours(ny, DateTime.fromISO("2027-12-24T16:00Z")).status, "HOLIDAY");
+  assert.equal(hours(ny, DateTime.fromISO("2027-11-26T15:00Z")).nextClose, "2027-11-26T18:00:00.000Z");
+});
