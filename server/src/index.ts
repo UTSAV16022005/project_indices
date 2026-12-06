@@ -3,7 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
-import pino from "pino";
+import { log, providerSuccess, providerFailure, providerHealth } from "./provider-health.js";
 import { DateTime } from "luxon";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -23,8 +23,7 @@ import {
 } from "./providers.js";
 import { demoQuote } from "./demo.js";
 
-const log = pino(),
-  app = express(),
+const app = express(),
   clients = new Set<express.Response>();
 function connectionLimit(name: string, fallback: number) {
   const raw = process.env[name];
@@ -46,6 +45,7 @@ let stopping = false,
   polling = false;
 seed(markets);
 const providers = new Map(markets.map(m => [m.id, providersFor(m)]));
+const providerNames = new Set(["Yahoo batch", ...Array.from(providers.values()).flat().map(p => p.name)]);
 function enabled(m: MarketConfig) {
   return demo ? Boolean(expectedSession(m, DateTime.utc())) : !!providers.get(m.id)?.length;
 }
@@ -133,6 +133,7 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
   for (const provider of providers.get(m.id) ?? []) {
     try {
       const obs = await provider.read(m);
+      providerSuccess(provider.name);
       const candidate = {
         ...obs,
         marketState: batched?.marketState ?? obs.marketState,
@@ -143,8 +144,8 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
       )
         newest = candidate;
       if (!outdated(m, newest.quote, now, live)) return newest;
-    } catch {
-      /* The next adapter may have coverage for this symbol. */
+    } catch (error) {
+      providerFailure(provider.name, m.id, error);
     }
   }
   if (newest) return newest;
@@ -300,6 +301,7 @@ app.get("/api/status", (_, res) =>
     countries: new Set(markets.map(m => m.country)).size,
     configuredFeeds: markets.filter(enabled).length,
     withQuotes: markets.filter(m => cache.has(m.id)).length,
+    providers: providerHealth(providerNames),
     providerIssues: Object.fromEntries(issues),
     connections: clients.size,
   }),

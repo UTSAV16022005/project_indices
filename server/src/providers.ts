@@ -1,4 +1,5 @@
 import { closingProvider } from "./closing-feeds.js";
+import { providerSuccess, providerFailure } from "./provider-health.js";
 import YahooFinance from "yahoo-finance2";
 import { DateTime } from "luxon";
 import { z } from "zod";
@@ -120,7 +121,10 @@ export async function batchQuotes(markets: MarketConfig[]) {
       );
       out.set(m.id, { ...o, marketState: v.marketState });
     }
-  } catch {
+    if (out.size) providerSuccess("Yahoo batch");
+    else if (markets.some(m => m.id !== "arg")) throw Error("Missing usable batch quotes");
+  } catch (error) {
+    providerFailure("Yahoo batch", markets.map(m => m.id), error);
     yahooRetry = Date.now() + 300000;
   }
   return out;
