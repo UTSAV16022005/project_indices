@@ -108,7 +108,7 @@ export async function batchQuotes(markets: MarketConfig[]) {
       if (!result.success) continue;
       const v = result.data,
         m = markets.find((m) => m.symbol === v.symbol);
-      if (!m || m.id === "arg") continue;
+      if (!m || m.restrictToSessions) continue;
       const o = observed(
         m,
         v.regularMarketPrice,
@@ -122,7 +122,7 @@ export async function batchQuotes(markets: MarketConfig[]) {
       out.set(m.id, { ...o, marketState: v.marketState });
     }
     if (out.size) providerSuccess("Yahoo batch");
-    else if (markets.some(m => m.id !== "arg")) throw Error("Missing usable batch quotes");
+    else if (markets.some(m => !m.restrictToSessions)) throw Error("Missing usable batch quotes");
   } catch (error) {
     providerFailure("Yahoo batch", markets.map(m => m.id), error);
     yahooRetry = Date.now() + 300000;
@@ -201,7 +201,7 @@ export const yahooChart: Provider = {
     const meta = five.meta;
     let asOf = meta.regularMarketTime * 1000,
       level = meta.regularMarketPrice;
-    if (m.id === "arg") {
+    if (m.restrictToSessions) {
       const last = five.rows
         .filter((p) =>
           sessionsFor(m, DateTime.fromMillis(p.t, { zone: m.timezone })).some(
@@ -220,7 +220,7 @@ export const yahooChart: Provider = {
         .filter(
           (p) =>
             p.day < date &&
-            (m.id !== "arg" ||
+            (!m.restrictToSessions ||
               sessionsFor(m, DateTime.fromMillis(p.t, { zone: m.timezone }))
                 .length),
         )
@@ -231,7 +231,7 @@ export const yahooChart: Provider = {
         (p) =>
           p.day === date &&
           p.t <= asOf &&
-          (m.id !== "arg" ||
+          (!m.restrictToSessions ||
             sessionsFor(m, DateTime.fromMillis(p.t, { zone: m.timezone })).some(
               ([a, b]) => p.t >= +a && p.t <= +b,
             )),

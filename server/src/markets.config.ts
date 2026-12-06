@@ -137,6 +137,7 @@ const atlantic: MarketConfig[] = [
   },
   {
     id: "arg",
+    restrictToSessions: true,
     country: "ARG",
     name: "Argentina",
     exchange: "BYMA",

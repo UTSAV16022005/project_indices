@@ -132,7 +132,7 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
     !outdated(m, batched.quote, now, live) &&
     prev?.sessionDate === batched.quote.sessionDate &&
     history(m.id, prev.sessionDate).length > 1 &&
-    m.id !== "arg"
+    !m.restrictToSessions
   )
     return batched;
   for (const provider of providers.get(m.id) ?? []) {

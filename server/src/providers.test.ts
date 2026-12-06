@@ -92,3 +92,22 @@ test("a provider error envelope cannot become a price observation", async (t) =>
   );
   await assert.rejects(yahooChart.read(market));
 });
+
+test("session-restricted benchmarks ignore prices published outside trading hours", async t => {
+  const argentina = markets.find(m => m.id === "arg")!;
+  assert.equal(argentina.restrictToSessions, true);
+  const close = Date.parse("2026-11-20T20:55:00Z") / 1000;
+  const after = close + 3 * 3600;
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    const daily = url.searchParams.get("interval") === "1d";
+    return Response.json({ chart: { result: [{
+      meta: { symbol: argentina.symbol, regularMarketTime: after, regularMarketPrice: 999 },
+      timestamp: daily ? [close - 86400, close] : [close, after],
+      indicators: { quote: [{ close: daily ? [90, 100] : [100, 999] }] },
+    }] } });
+  });
+  const obs = await yahooChart.read({ ...argentina, id: "fixture" });
+  assert.equal(obs.quote.level, 100);
+  assert.equal(obs.quote.previousClose, 90);
+  assert.ok(obs.points.every(p => p.t <= close * 1000));
+});
