@@ -1,5 +1,4 @@
 import * as T from "three";
-import ThreeGlobe from "three-globe";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   color,
@@ -35,10 +34,6 @@ export function renderGlobe(
   );
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-100, 100, 100, -100, 0.1, 1500);
-  const globe = new ThreeGlobe({ waitForGlobeReady: false, animateIn: false })
-    .showAtmosphere(false)
-    .globeCurvatureResolution(2);
-  scene.add(globe);
   // A fixed country-ID texture lets every price change update a tiny palette
   // without rebuilding the geography or uploading another full-size world map.
   const width = innerWidth < 700 ? 2048 : 4096;
@@ -148,7 +143,8 @@ export function renderGlobe(
  vec3 lit=fill*shade*dark+vec3(.07,.13,.12)*pow(1.-facing,4.)*dark;
  gl_FragColor=vec4(lit,1.);}`,
   });
-  globe.globeMaterial(mat);
+  const surface = new T.SphereGeometry(100, 180, 90);
+  scene.add(new T.Mesh(surface, mat));
   const geometry = new T.BufferGeometry().setAttribute(
     "position",
     new T.Float32BufferAttribute(lines, 3),
@@ -186,7 +182,6 @@ export function renderGlobe(
     lastFollow = 0,
     dead = false,
     dirty = true;
-  globe.pauseAnimation();
   controls.addEventListener("change", () => {
     dirty = true;
   });
@@ -408,7 +403,7 @@ export function renderGlobe(
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
-      globe._destructor();
+      surface.dispose();
       geometry.dispose();
       lineMat.dispose();
       strokes.dispose();
