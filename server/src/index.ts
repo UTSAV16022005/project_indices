@@ -208,6 +208,13 @@ async function poll() {
     polling = false;
   }
 }
+// Trust only the immediate hop for the single-proxy shorthand.
+const proxy = process.env.TRUST_PROXY?.trim();
+const trustProxy = !proxy || proxy === "false" ? false
+  : proxy === "true" ? 1
+  : /^\d+$/.test(proxy) ? Number(proxy)
+  : proxy.split(",").map(address => address.trim());
+app.set("trust proxy", trustProxy);
 app.disable("x-powered-by");
 app.use(
   helmet({

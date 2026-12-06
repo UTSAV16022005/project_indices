@@ -32,6 +32,7 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | --- | --- |
 | `PORT` / `HOST` | Express listen port and address |
 | `SQLITE_PATH` | Persistent database path, relative to the repository root or absolute. Default is `server/data/markets.sqlite` |
+| `TRUST_PROXY` | Default `false`. Prefer trusted proxy IPs or CIDRs (comma separated). A hop count is supported on fixed-length paths; `true` means one hop. Restrict direct access to Express and configure the edge to overwrite forwarded headers. Rate limits use the resulting client IP. |
 | `CORS_ORIGIN` | Comma-separated browser origins allowed to read the API |
 | `MOCK_MODE` | Enable development fixtures. Requires `NODE_ENV=development` |
 | `TWELVE_DATA_KEY`, `FINNHUB_KEY`, `POLYGON_KEY` | Optional server-side failover credentials. Index coverage depends on the provider account and symbol mapping |
