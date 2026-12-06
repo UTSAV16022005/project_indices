@@ -13,6 +13,7 @@ An interactive globe with a searchable directory of 249 ISO-coded countries and 
 - Explore exchange-local holidays, early closes, lunch breaks and the UTC session timeline.
 - Read each quote's provider and observation time, including when a feed goes stale.
 - Use the WebGL globe or its Canvas fallback, with locally stored display preferences.
+- Create an account, save markets from their detail panels and reopen them from your watchlist.
 
 ## Architecture
 
@@ -58,6 +59,7 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | Variable | Meaning |
 | --- | --- |
 | `PORT` / `HOST` | Express listen port and address |
+| `MONGODB_URI` / `MONGODB_DB` | Server-only account database connection and database name (default `world_markets`). With no URI, guest access remains available. |
 | `SQLITE_PATH` | Persistent database path, relative to the repository root or absolute. Default is `server/data/markets.sqlite` |
 | `TRUST_PROXY` | Default `false`. Prefer trusted proxy IPs or CIDRs (comma separated). A hop count is supported on fixed-length paths; `true` means one hop. Restrict direct access to Express and configure the edge to overwrite forwarded headers. Rate limits use the resulting client IP. |
 | `MAX_SSE_CLIENTS` / `MAX_SSE_PER_IP` | Concurrent stream limits per server (1000) and per client IP (10) |
@@ -72,7 +74,18 @@ The [market registry](server/src/markets.config.ts) includes [eastern](server/sr
 
 The default feeds use Yahoo Finance and published exchange or federation data. Exchange bulletins supply dated daily closes. For additional national benchmarks, request stock-index historical API access from [Trading Economics](https://tradingeconomics.com/api/pricing.aspx). Its observations are labelled indicative. For a backup on existing mapped indices, [Twelve Data](https://twelvedata.com/register) offers a basic account. Entitlements vary by instrument and plan. Copy the credential into the matching variable in the root `.env` and restart Express. Credentials stay server-side.
 
+## Connect accounts to MongoDB Atlas
+
+1. In Atlas Data Explorer, open **Create Database** for your cluster. Enter **world_markets** for Database Name and **users** for Collection Name. Leave **Time-Series** unchecked and select **Create Database**. The app creates the sessions collection and indexes on first account use.
+2. Under **Database Access**, add a password-authenticated database user for the app. Give it the **readWrite** role scoped to **world_markets**. Use this database username and password in the connection string. [Atlas database users](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/)
+3. Under **Network Access**, add your development machine’s public IP. For deployment, add the outbound IP addresses of your application host. [Atlas IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/)
+4. On **Cluster0**, choose **Connect → Drivers → Node.js** and copy the connection string. Replace the credential placeholders with your database credentials, percent-encoding special characters in the username or password. Keep the supplied hostname and query options. [Atlas driver connection guide](https://www.mongodb.com/docs/atlas/driver-connection/)
+5. Put the complete URI in `MONGODB_URI` in the root `.env`. Set `MONGODB_DB=world_markets`. Keep the URI private.
+6. Restart `npm run dev`. Open [the local login page](http://127.0.0.1:5173/login/), choose **Create an account**, then open a market and select **Save to watchlist**. Open **My account** to see it. Atlas Data Explorer will show the account in **users** and its session in **sessions**.
+
 ## Deployment
+
+For accounts, set `MONGODB_URI` as a secret on your hosting platform and `MONGODB_DB=world_markets`. Set `NODE_ENV=production` and serve the app and API at the same HTTPS origin so browsers can use the secure session cookie. The Docker image already sets production mode.
 
 For a Node deployment, set `PUBLIC_ORIGIN` to the site's public origin before building. Run `npm ci`, `npm run build` and `npm start`. Set `HOST=0.0.0.0` inside containers or when the platform needs an external bind. Set `SQLITE_PATH` to a writable persistent disk. Keep one server process per database.
 

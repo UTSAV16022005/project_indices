@@ -7,6 +7,8 @@ services:
     ports:
       - "127.0.0.1:${PORT:-4100}:4100"
     environment:
+      MONGODB_URI: ${MONGODB_URI:-}
+      MONGODB_DB: ${MONGODB_DB:-world_markets}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       MAX_SSE_CLIENTS: ${MAX_SSE_CLIENTS:-1000}
       MAX_SSE_PER_IP: ${MAX_SSE_PER_IP:-10}
