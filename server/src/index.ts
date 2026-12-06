@@ -87,12 +87,17 @@ const snapshot = (): Snapshot => ({
   demo,
   serverTime: new Date().toISOString(),
 });
-function event(res: express.Response, name: string, data: unknown) {
-  res.write("event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n");
+function event(name: string, data: unknown) {
+  return "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
+}
+function writeEvent(res: express.Response, frame: string) {
+  res.write(frame);
   if (res.writableLength > 1024 * 1024) res.end();
 }
 function broadcast(name: string, data: unknown) {
-  for (const c of clients) event(c, name, data);
+  if (!clients.size) return;
+  const frame = event(name, data);
+  for (const c of clients) writeEvent(c, frame);
 }
 const hashes = new Map<string, string>();
 function pushChanges() {
@@ -332,7 +337,7 @@ app.get("/api/events", (req, res) => {
   });
   res.flushHeaders();
   clients.add(res);
-  event(res, "snapshot", snapshot());
+  writeEvent(res, event("snapshot", snapshot()));
 });
 app.use("/api", (_, res) =>
   res.status(404).json({ error: "Unknown API endpoint" }),
