@@ -77,6 +77,10 @@ export function App() {
   const settingsRef = useRef<HTMLDivElement>(null),
     mounted = useRef(Date.now()),
     reduce = useReducedMotion();
+  const marketTitle = s.markets.find(m => m.id === s.selected)?.indexName;
+  useEffect(() => {
+    document.title = "World Markets Globe · " + (marketTitle || "Market overview");
+  }, [marketTitle]);
   useEffect(() => {
     const cleanup = connect(),
       timer = setInterval(() => setNow(Date.now()), 1000);
@@ -365,7 +369,7 @@ export function App() {
           <img src="/globe.svg" alt="" />
           World Markets Globe
         </span>
-        <p>Data may be delayed. For information only, not financial advice.</p>
+        <p>Data may be delayed. For information only, not financial advice. <a href="/privacy-and-data/">Privacy and data</a></p>
       </footer>
     </>
   );

@@ -19,5 +19,8 @@ test("globe, directory selection and a fresh market deep link", async ({ page },
   await expect(page).toHaveURL(/[?&]market=usa(?:&|$)/);
   await page.goto(server.url + "/?market=jpn", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Nikkei 225", exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(/Nikkei 225/);
+  await page.getByRole("link", { name: "Privacy and data" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy and data" })).toBeVisible();
   expect(errors).toEqual([]);
 });
