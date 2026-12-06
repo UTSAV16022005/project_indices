@@ -16,9 +16,12 @@
     "build": "npm run build -w server && npm run build -w client",
     "test": "npm run test -w server && npm run test -w client",
     "start": "npm run start -w server",
-    "check:symbols": "npm run check:symbols -w server"
+    "check:symbols": "npm run check:symbols -w server",
+    "pretest:e2e": "npm run build -w client",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
     "typescript": "~5.9.3"
