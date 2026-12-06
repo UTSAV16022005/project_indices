@@ -1,9 +1,10 @@
 import { demo, root } from "./env.js";
 import express from "express";
+import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
-import { rateLimit } from "express-rate-limit";
-import pino from "pino";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { log, providerSuccess, providerFailure, providerHealth } from "./provider-health.js";
 import { DateTime } from "luxon";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -23,9 +24,18 @@ import {
 } from "./providers.js";
 import { demoQuote } from "./demo.js";
 
-const log = pino(),
-  app = express(),
+const app = express(),
   clients = new Set<express.Response>();
+function connectionLimit(name: string, fallback: number) {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1) throw Error(name + " must be a positive integer");
+  return value;
+}
+const maxClients = connectionLimit("MAX_SSE_CLIENTS", 1000);
+const maxPerIp = connectionLimit("MAX_SSE_PER_IP", 10);
+const connectionsByIp = new Map<string, number>();
 const checked = new Map<string, string>(),
   issues = new Map<string, string>(),
   retry = new Map<string, number>(),
@@ -36,6 +46,7 @@ let stopping = false,
   polling = false;
 seed(markets);
 const providers = new Map(markets.map(m => [m.id, providersFor(m)]));
+const providerNames = new Set(["Yahoo batch", ...Array.from(providers.values()).flat().map(p => p.name)]);
 function enabled(m: MarketConfig) {
   return demo ? Boolean(expectedSession(m, DateTime.utc())) : !!providers.get(m.id)?.length;
 }
@@ -77,12 +88,17 @@ const snapshot = (): Snapshot => ({
   demo,
   serverTime: new Date().toISOString(),
 });
-function event(res: express.Response, name: string, data: unknown) {
-  res.write("event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n");
+function event(name: string, data: unknown) {
+  return "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
+}
+function writeEvent(res: express.Response, frame: string) {
+  res.write(frame);
   if (res.writableLength > 1024 * 1024) res.end();
 }
 function broadcast(name: string, data: unknown) {
-  for (const c of clients) event(c, name, data);
+  if (!clients.size) return;
+  const frame = event(name, data);
+  for (const c of clients) writeEvent(c, frame);
 }
 const hashes = new Map<string, string>();
 function pushChanges() {
@@ -117,12 +133,13 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
     !outdated(m, batched.quote, now, live) &&
     prev?.sessionDate === batched.quote.sessionDate &&
     history(m.id, prev.sessionDate).length > 1 &&
-    m.id !== "arg"
+    !m.restrictToSessions
   )
     return batched;
   for (const provider of providers.get(m.id) ?? []) {
     try {
       const obs = await provider.read(m);
+      providerSuccess(provider.name);
       const candidate = {
         ...obs,
         marketState: batched?.marketState ?? obs.marketState,
@@ -133,8 +150,8 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
       )
         newest = candidate;
       if (!outdated(m, newest.quote, now, live)) return newest;
-    } catch {
-      /* The next adapter may have coverage for this symbol. */
+    } catch (error) {
+      providerFailure(provider.name, m.id, error);
     }
   }
   if (newest) return newest;
@@ -208,6 +225,13 @@ async function poll() {
     polling = false;
   }
 }
+// Trust only the immediate hop for the single-proxy shorthand.
+const proxy = process.env.TRUST_PROXY?.trim();
+const trustProxy = !proxy || proxy === "false" ? false
+  : proxy === "true" ? 1
+  : /^\d+$/.test(proxy) ? Number(proxy)
+  : proxy.split(",").map(address => address.trim());
+app.set("trust proxy", trustProxy);
 app.disable("x-powered-by");
 app.use(
   helmet({
@@ -230,18 +254,21 @@ app.use(
     ],
   }),
 );
+app.use(compression({
+  filter: (req, res) => req.path !== "/api/events" && compression.filter(req, res),
+}));
 app.use(
   "/api",
+  (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
   rateLimit({
     windowMs: 60000,
     limit: 240,
     standardHeaders: "draft-8",
     legacyHeaders: false,
   }),
-  (req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    next();
-  },
 );
 app.get("/api/markets", (_, res) => res.json(snapshot()));
 app.get("/api/markets/:id/intraday", (req, res) => {
@@ -283,29 +310,51 @@ app.get("/api/status", (_, res) =>
     countries: new Set(markets.map(m => m.country)).size,
     configuredFeeds: markets.filter(enabled).length,
     withQuotes: markets.filter(m => cache.has(m.id)).length,
+    providers: providerHealth(providerNames),
     providerIssues: Object.fromEntries(issues),
     connections: clients.size,
   }),
 );
 app.get("/api/events", (req, res) => {
+  const ip = ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown");
+  if (clients.size >= maxClients) {
+    res.status(503).json({ error: "Stream capacity reached" });
+    return;
+  }
+  const count = connectionsByIp.get(ip) ?? 0;
+  if (count >= maxPerIp) {
+    res.status(429).json({ error: "Too many streams for this client" });
+    return;
+  }
+  connectionsByIp.set(ip, count + 1);
+  res.once("close", () => {
+    clients.delete(res);
+    const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+    if (remaining) connectionsByIp.set(ip, remaining);
+    else connectionsByIp.delete(ip);
+  });
   res.set({
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
+    "Cache-Control": "no-store, no-transform",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   });
   res.flushHeaders();
   clients.add(res);
-  event(res, "snapshot", snapshot());
-  req.on("close", () => clients.delete(res));
+  writeEvent(res, event("snapshot", snapshot()));
 });
 app.use("/api", (_, res) =>
   res.status(404).json({ error: "Unknown API endpoint" }),
 );
 const dist = resolve(root, "client/dist");
 if (existsSync(dist)) {
-  app.use(express.static(dist));
-  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html")));
+  app.use("/assets", express.static(resolve(dist, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
+  app.use(express.static(dist, {
+    setHeaders: (res, path) => {
+      if (path.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+    },
+  }));
+  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html"), { headers: { "Cache-Control": "no-cache" } }));
 }
 const port = Number(process.env.PORT || 4100),
   server = app.listen(port, process.env.HOST || "127.0.0.1", () => {

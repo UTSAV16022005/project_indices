@@ -1,0 +1,21 @@
+services:
+  globe:
+    build:
+      context: .
+      args:
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    ports:
+      - "127.0.0.1:${PORT:-4100}:4100"
+    environment:
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      MAX_SSE_CLIENTS: ${MAX_SSE_CLIENTS:-1000}
+      MAX_SSE_PER_IP: ${MAX_SSE_PER_IP:-10}
+      TWELVE_DATA_KEY: ${TWELVE_DATA_KEY:-}
+      FINNHUB_KEY: ${FINNHUB_KEY:-}
+      POLYGON_KEY: ${POLYGON_KEY:-}
+      TRADING_ECONOMICS_KEY: ${TRADING_ECONOMICS_KEY:-}
+      MSCI_LICENSED: ${MSCI_LICENSED:-false}
+    volumes:
+      - markets:/data
+volumes:
+  markets:

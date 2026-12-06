@@ -12,9 +12,9 @@ The browser loads the market registry and latest observations through Express. A
 
 ## Rendering
 
-Three.js and three-globe render a white sphere. A fixed country-ID atlas maps each surface pixel to a palette entry, so price updates interpolate a small colour buffer. A separate stroke atlas draws geographic borders at overview scale. At close zoom, a line-segment mesh preserves crisp outlines. The renderer caps pixel density and reuses static geometry. The default view faces Europe, Africa and the Middle East.
+Three.js renders a white sphere. A fixed country-ID atlas maps each surface pixel to a palette entry, so price updates interpolate a small colour buffer. A separate stroke atlas draws geographic borders at overview scale. At close zoom, a line-segment mesh preserves crisp outlines. The renderer caps pixel density and reuses static geometry. The default view faces Europe, Africa and the Middle East.
 
-Desktop loads Natural Earth 50m geometry. Narrow devices load the 110m asset. Browsers without WebGL2 use a draggable orthographic Canvas map. Live venue markers pulse on the WebGL globe. Reduced motion disables automatic camera movement, pulsing and ticker animation. Fonts, flags and both map resolutions are served locally.
+Desktop loads Natural Earth 50m geometry. Narrow devices load the 110m asset. Browsers without WebGL2 use a draggable orthographic Canvas map. Reduced motion disables automatic camera movement and ticker animation. Fonts, flags and both map resolutions are served locally.
 
 ## HTTP interface
 
@@ -30,6 +30,4 @@ Express applies Helmet, a configurable CORS allowlist and per-client API rate li
 
 ## Verification
 
-On November 22, 2026, the production build passed 12 tests and the Yahoo symbol checker returned usable quotes for all 33 indices. Integration checks exercised the REST API, event-stream snapshot, demo isolation and SQLite recovery across a server restart. Browser checks covered the desktop dashboard, phone layout, Canvas fallback, region filters, historical session strips and market detail charts.
-
-A 150-frame sample during continuous rotation in the desktop preview averaged 60.0 fps. Median frame time was 16.7 ms and the 95th percentile was 16.9 ms with a 1440 × 930 viewport and an 840 × 391 WebGL canvas. Performance varies with hardware, viewport and zoom. The optional keyed adapters still require verification with entitled provider accounts.
+For test and build results on each push and pull request, [see CI](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml). Browser smoke tests exercise directory selection and deep links in WebGL and Canvas. Keyed provider coverage depends on account entitlements.

@@ -24,6 +24,7 @@ export interface MarketConfig {
   weeklySessions?: Record<number, Session[]>;
   overrides?: Record<string, Session[]>;
   source?: string;
+  restrictToSessions?: boolean;
   calendarRange?: [string, string];
   msciCode?: string;
   msciCurrency?: string;

@@ -66,10 +66,15 @@ const atlantic: MarketConfig[] = [
     region: "Americas",
     weekdays,
     sessions: [["09:30", "16:00"]],
-    holidays: holidays(
-      "01-01 01-19 02-16 04-03 05-25 06-19 07-03 09-07 11-26 12-25",
-    ),
-    overrides: specialDays("11-27 12-24", ["09:30", "13:00"]),
+    calendarRange: ["2026-01-01", "2027-12-31"],
+    holidays: [
+      ...holidays("01-01 01-19 02-16 04-03 05-25 06-19 07-03 09-07 11-26 12-25"),
+      ...dates(2027, "01-18 02-15 03-26 05-31 06-18 07-05 09-06 11-25 12-24"),
+    ],
+    overrides: {
+      ...specialDays("11-27 12-24", ["09:30", "13:00"]),
+      "2027-11-26": [["09:30", "13:00"]],
+    },
     source: "https://www.nyse.com/markets/hours-calendars",
   },
   {
@@ -132,6 +137,7 @@ const atlantic: MarketConfig[] = [
   },
   {
     id: "arg",
+    restrictToSessions: true,
     country: "ARG",
     name: "Argentina",
     exchange: "BYMA",
@@ -860,7 +866,13 @@ const twelveListings: Record<string, [string, string]> = {
     "XSAU"
   ]
 };
-export const markets: MarketConfig[] = [...atlantic, ...eastern, ...expandedMarkets()].map(m => {
+export const markets: MarketConfig[] = [
+  ...[...atlantic, ...eastern].map((market): MarketConfig => ({
+    calendarRange: ["2026-01-01", "2026-12-31"],
+    ...market,
+  })),
+  ...expandedMarkets(),
+].map(m => {
   const listing = twelveListings[m.id];
   return listing ? { ...m, twelveSymbol: listing[0], twelveMic: listing[1] } : m;
 });
