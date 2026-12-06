@@ -1,5 +1,6 @@
 import { demo, root } from "./env.js";
 import express from "express";
+import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -253,18 +254,21 @@ app.use(
     ],
   }),
 );
+app.use(compression({
+  filter: (req, res) => req.path !== "/api/events" && compression.filter(req, res),
+}));
 app.use(
   "/api",
+  (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
   rateLimit({
     windowMs: 60000,
     limit: 240,
     standardHeaders: "draft-8",
     legacyHeaders: false,
   }),
-  (req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    next();
-  },
 );
 app.get("/api/markets", (_, res) => res.json(snapshot()));
 app.get("/api/markets/:id/intraday", (req, res) => {
@@ -331,7 +335,7 @@ app.get("/api/events", (req, res) => {
   });
   res.set({
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
+    "Cache-Control": "no-store, no-transform",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   });
@@ -344,8 +348,13 @@ app.use("/api", (_, res) =>
 );
 const dist = resolve(root, "client/dist");
 if (existsSync(dist)) {
-  app.use(express.static(dist));
-  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html")));
+  app.use("/assets", express.static(resolve(dist, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
+  app.use(express.static(dist, {
+    setHeaders: (res, path) => {
+      if (path.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+    },
+  }));
+  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html"), { headers: { "Cache-Control": "no-cache" } }));
 }
 const port = Number(process.env.PORT || 4100),
   server = app.listen(port, process.env.HOST || "127.0.0.1", () => {
