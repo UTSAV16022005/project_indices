@@ -20,3 +20,12 @@ jobs:
         continue-on-error: true
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 120
+      - run: curl --fail --silent http://127.0.0.1:4100/api/status > /dev/null
+      - if: always()
+        run: docker compose down --volumes

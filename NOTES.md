@@ -15,3 +15,7 @@ arg, aus, bra, can, che, chl, chn, deu, egy, esp, fra, gbr, hkg, idn, ind, ind-s
 These additional IDs already have unknown schedules throughout the registry, including optional licensed series:
 
 ago, aia, alb, are, arm, atg, aze, bdi, ben, bfa, bgd, bgd-msci, bgr, bgr-msci, bhr, bhr-msci, bhs, bih, bih-msci, blr, bol, brb, btn, bwa, caf, civ, cmr, cog, cpv, cri, cuw, cym, dma, dom, dza, ecu, eth, fji, fro, gab, geo, ggy, gha, gnb, gnq, grd, gtm, guy, imn, irn, irq, jam, jam-msci, jey, jor, jor-msci, kaz, kaz-msci, ken, ken-msci, kgz, khm, kna, kwt, lao, lbn, lbn-msci, lby, lca, lie, lka, lka-msci, lso, mar, mda, mdv, mkd, mli, mlt, mmr, mne, mng, moz, msr, mus, mus-msci, mwi, nam, ner, nga, nga-msci, nic, npl, omn, omn-msci, pan, pan-msci, png, pry, pse, pse-msci, qat, rus, rwa, sdn, sen, sle, slv, som, sur, svk, swz, syc, syr, tcd, tgo, tjk, tkm, tto, tto-msci, tun, tun-msci, tza, uga, ukr, ukr-msci, ury, uzb, vct, ven, vnm, zmb, zwe, zwe-msci.
+
+## Deployment checks
+
+Docker and WSL are unavailable on the development host. CI builds the Compose service and checks its health on Linux. The first hosted CI run is pending publication of the branch. Set PUBLIC_ORIGIN to the deployment origin when building absolute social metadata.
