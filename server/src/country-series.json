@@ -1,0 +1,541 @@
+[
+  {
+    "country": "ARG",
+    "code": "903200",
+    "currency": "LOC",
+    "yahoo": "^903200-ARS-STRD",
+    "name": "MSCI Argentina Price Index (ARS)"
+  },
+  {
+    "country": "AUS",
+    "code": "903600",
+    "currency": "AUD",
+    "yahoo": "^903600-AUD-STRD",
+    "name": "MSCI Australia Price Index (AUD)"
+  },
+  {
+    "country": "AUT",
+    "code": "904000",
+    "currency": "EUR",
+    "yahoo": "^904000-EUR-STRD",
+    "name": "MSCI Austria Price Index (EUR)"
+  },
+  {
+    "country": "BHR",
+    "code": "133712",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Bahrain Price Index (BHD)"
+  },
+  {
+    "country": "BGD",
+    "code": "700396",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Bangladesh Price Index (BDT)"
+  },
+  {
+    "country": "BEL",
+    "code": "905600",
+    "currency": "EUR",
+    "yahoo": "^905600-EUR-STRD",
+    "name": "MSCI Belgium Price Index (EUR)"
+  },
+  {
+    "country": "BIH",
+    "code": "700589",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Bosnia and Herzegovina Price Index (BAM)"
+  },
+  {
+    "country": "BRA",
+    "code": "907600",
+    "currency": "BRL",
+    "yahoo": "^907600-BRL-STRD",
+    "name": "MSCI Brazil Price Index (BRL)"
+  },
+  {
+    "country": "BGR",
+    "code": "136634",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Bulgaria Price Index (EUR)"
+  },
+  {
+    "country": "CAN",
+    "code": "912400",
+    "currency": "CAD",
+    "yahoo": "^912400-CAD-STRD",
+    "name": "MSCI Canada Price Index (CAD)"
+  },
+  {
+    "country": "CHL",
+    "code": "915200",
+    "currency": "CLP",
+    "yahoo": "^915200-CLP-STRD",
+    "name": "MSCI Chile Price Index (CLP)"
+  },
+  {
+    "country": "CHN",
+    "code": "302400",
+    "currency": "USD",
+    "yahoo": "^302400-USD-STRD",
+    "name": "MSCI China Price Index (USD)"
+  },
+  {
+    "country": "COL",
+    "code": "917000",
+    "currency": "COP",
+    "yahoo": "^917000-COP-STRD",
+    "name": "MSCI Colombia Price Index (COP)"
+  },
+  {
+    "country": "HRV",
+    "code": "136635",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Croatia Price Index (EUR)"
+  },
+  {
+    "country": "CZE",
+    "code": "920000",
+    "currency": "CZK",
+    "yahoo": "^920000-CZK-STRD",
+    "name": "MSCI Czech Republic Price Index (CZK)"
+  },
+  {
+    "country": "DNK",
+    "code": "920800",
+    "currency": "DKK",
+    "yahoo": "^920800-DKK-STRD",
+    "name": "MSCI Denmark Price Index (DKK)"
+  },
+  {
+    "country": "EGY",
+    "code": "105766",
+    "currency": "LOC",
+    "yahoo": "^105766-EGP-STRD",
+    "name": "MSCI Egypt Price Index (EGP)"
+  },
+  {
+    "country": "EST",
+    "code": "136636",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Estonia Price Index (EUR)"
+  },
+  {
+    "country": "FIN",
+    "code": "924600",
+    "currency": "EUR",
+    "yahoo": "^924600-EUR-STRD",
+    "name": "MSCI Finland Price Index (EUR)"
+  },
+  {
+    "country": "FRA",
+    "code": "925000",
+    "currency": "EUR",
+    "yahoo": "^925000-EUR-STRD",
+    "name": "MSCI France Price Index (EUR)"
+  },
+  {
+    "country": "DEU",
+    "code": "928000",
+    "currency": "EUR",
+    "yahoo": "^928000-EUR-STRD",
+    "name": "MSCI Germany Price Index (EUR)"
+  },
+  {
+    "country": "GRC",
+    "code": "930000",
+    "currency": "EUR",
+    "yahoo": "^930000-EUR-STRD",
+    "name": "MSCI Greece Price Index (EUR)"
+  },
+  {
+    "country": "HKG",
+    "code": "934400",
+    "currency": "HKD",
+    "yahoo": "^934400-HKD-STRD",
+    "name": "MSCI Hong Kong Price Index (HKD)"
+  },
+  {
+    "country": "HUN",
+    "code": "934800",
+    "currency": "HUF",
+    "yahoo": "^934800-HUF-STRD",
+    "name": "MSCI Hungary Price Index (HUF)"
+  },
+  {
+    "country": "ISL",
+    "code": "726583",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Iceland Price Index (ISK)"
+  },
+  {
+    "country": "IND",
+    "code": "935600",
+    "currency": "INR",
+    "yahoo": "^935600-INR-STRD",
+    "name": "MSCI India Price Index (INR)"
+  },
+  {
+    "country": "IDN",
+    "code": "105767",
+    "currency": "IDR",
+    "yahoo": "^105767-IDR-STRD",
+    "name": "MSCI Indonesia Price Index (IDR)"
+  },
+  {
+    "country": "IRL",
+    "code": "937200",
+    "currency": "EUR",
+    "yahoo": "^937200-EUR-STRD",
+    "name": "MSCI Ireland Price Index (EUR)"
+  },
+  {
+    "country": "ISR",
+    "code": "300400",
+    "currency": "ILS",
+    "yahoo": "^300400-ILS-STRD",
+    "name": "MSCI Israel Price Index (ILS)"
+  },
+  {
+    "country": "ITA",
+    "code": "938000",
+    "currency": "EUR",
+    "yahoo": "^938000-EUR-STRD",
+    "name": "MSCI Italy Price Index (EUR)"
+  },
+  {
+    "country": "JAM",
+    "code": "700071",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Jamaica Price Index (JMD)"
+  },
+  {
+    "country": "JPN",
+    "code": "939200",
+    "currency": "JPY",
+    "yahoo": "^939200-JPY-STRD",
+    "name": "MSCI Japan Price Index (JPY)"
+  },
+  {
+    "country": "JOR",
+    "code": "940000",
+    "currency": "LOC",
+    "yahoo": "^940000-JOD-STRD",
+    "name": "MSCI Jordan Price Index (JOD)"
+  },
+  {
+    "country": "KAZ",
+    "code": "136637",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Kazakhstan Price Index (KZT)"
+  },
+  {
+    "country": "KEN",
+    "code": "136643",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Kenya Price Index (KES)"
+  },
+  {
+    "country": "KOR",
+    "code": "941000",
+    "currency": "KRW",
+    "yahoo": "^941000-KRW-STRD",
+    "name": "MSCI Korea Price Index (KRW)"
+  },
+  {
+    "country": "KWT",
+    "code": "133713",
+    "currency": "USD",
+    "yahoo": "^133713-USD-STRD",
+    "name": "MSCI Kuwait Price Index (USD)"
+  },
+  {
+    "country": "LBN",
+    "code": "136642",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Lebanon Price Index (LBP)"
+  },
+  {
+    "country": "LTU",
+    "code": "136638",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Lithuania Price Index (EUR)"
+  },
+  {
+    "country": "MYS",
+    "code": "105768",
+    "currency": "MYR",
+    "yahoo": "^105768-MYR-STRD",
+    "name": "MSCI Malaysia Price Index (MYR)"
+  },
+  {
+    "country": "MUS",
+    "code": "136644",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Mauritius Price Index (MUR)"
+  },
+  {
+    "country": "MEX",
+    "code": "848400",
+    "currency": "MXN",
+    "yahoo": "^848400-MXN-STRD",
+    "name": "MSCI Mexico Price Index (MXN)"
+  },
+  {
+    "country": "MAR",
+    "code": "105765",
+    "currency": "LOC",
+    "yahoo": "^105765-MAD-STRD",
+    "name": "MSCI Morocco Price Index (MAD)"
+  },
+  {
+    "country": "NLD",
+    "code": "952800",
+    "currency": "EUR",
+    "yahoo": "^952800-EUR-STRD",
+    "name": "MSCI Netherlands Price Index (EUR)"
+  },
+  {
+    "country": "NZL",
+    "code": "955400",
+    "currency": "NZD",
+    "yahoo": "^955400-NZD-STRD",
+    "name": "MSCI New Zealand Price Index (NZD)"
+  },
+  {
+    "country": "NGA",
+    "code": "136645",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Nigeria Price Index (NGN)"
+  },
+  {
+    "country": "NOR",
+    "code": "957800",
+    "currency": "NOK",
+    "yahoo": "^957800-NOK-STRD",
+    "name": "MSCI Norway Price Index (NOK)"
+  },
+  {
+    "country": "OMN",
+    "code": "133714",
+    "currency": "LOC",
+    "yahoo": "^133714-OMR-STRD",
+    "name": "MSCI Oman Price Index (OMR)"
+  },
+  {
+    "country": "PAK",
+    "code": "958600",
+    "currency": "LOC",
+    "yahoo": "^958600-PKR-STRD",
+    "name": "MSCI Pakistan Price Index (PKR)"
+  },
+  {
+    "country": "PSE",
+    "code": "703301",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Palestine IMI Price Index (USD)"
+  },
+  {
+    "country": "PAN",
+    "code": "714033",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Panama Price Index (USD)"
+  },
+  {
+    "country": "PER",
+    "code": "960400",
+    "currency": "PEN",
+    "yahoo": "^960400-PEN-STRD",
+    "name": "MSCI Peru Price Index (PEN)"
+  },
+  {
+    "country": "PHL",
+    "code": "860800",
+    "currency": "PHP",
+    "yahoo": "^860800-PHP-STRD",
+    "name": "MSCI Philippines Price Index (PHP)"
+  },
+  {
+    "country": "POL",
+    "code": "961600",
+    "currency": "PLN",
+    "yahoo": "^961600-PLN-STRD",
+    "name": "MSCI Poland Price Index (PLN)"
+  },
+  {
+    "country": "PRT",
+    "code": "962000",
+    "currency": "EUR",
+    "yahoo": "^962000-EUR-STRD",
+    "name": "MSCI Portugal Price Index (EUR)"
+  },
+  {
+    "country": "QAT",
+    "code": "133715",
+    "currency": "LOC",
+    "yahoo": "^133715-QAR-STRD",
+    "name": "MSCI Qatar Price Index (QAR)"
+  },
+  {
+    "country": "ROU",
+    "code": "136639",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Romania Price Index (RON)"
+  },
+  {
+    "country": "SAU",
+    "code": "705405",
+    "currency": "USD",
+    "yahoo": "^705405-USD-STRD",
+    "name": "MSCI Saudi Arabia Price Index (USD)"
+  },
+  {
+    "country": "SRB",
+    "code": "141415",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Serbia Price Index (RSD)"
+  },
+  {
+    "country": "SGP",
+    "code": "998100",
+    "currency": "SGD",
+    "yahoo": "^998100-SGD-STRD",
+    "name": "MSCI Singapore Price Index (SGD)"
+  },
+  {
+    "country": "SVN",
+    "code": "136640",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Slovenia Price Index (EUR)"
+  },
+  {
+    "country": "ZAF",
+    "code": "971000",
+    "currency": "ZAR",
+    "yahoo": "^971000-ZAR-STRD",
+    "name": "MSCI South Africa Price Index (ZAR)"
+  },
+  {
+    "country": "ESP",
+    "code": "972400",
+    "currency": "EUR",
+    "yahoo": "^972400-EUR-STRD",
+    "name": "MSCI Spain Price Index (EUR)"
+  },
+  {
+    "country": "LKA",
+    "code": "914400",
+    "currency": "LOC",
+    "yahoo": "^914400-LKR-STRD",
+    "name": "MSCI Sri Lanka Price Index (LKR)"
+  },
+  {
+    "country": "SWE",
+    "code": "975200",
+    "currency": "SEK",
+    "yahoo": "^975200-SEK-STRD",
+    "name": "MSCI Sweden Price Index (SEK)"
+  },
+  {
+    "country": "CHE",
+    "code": "975600",
+    "currency": "CHF",
+    "yahoo": "^975600-CHF-STRD",
+    "name": "MSCI Switzerland Price Index (CHF)"
+  },
+  {
+    "country": "TWN",
+    "code": "915800",
+    "currency": "TWD",
+    "yahoo": "^915800-TWD-STRD",
+    "name": "MSCI Taiwan Price Index (TWD)"
+  },
+  {
+    "country": "THA",
+    "code": "105769",
+    "currency": "THB",
+    "yahoo": "^105769-THB-STRD",
+    "name": "MSCI Thailand Price Index (THB)"
+  },
+  {
+    "country": "TTO",
+    "code": "700072",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Trinidad and Tobago Price Index (TTD)"
+  },
+  {
+    "country": "TUN",
+    "code": "136646",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Tunisia Price Index (TND)"
+  },
+  {
+    "country": "TUR",
+    "code": "979200",
+    "currency": "TRY",
+    "yahoo": "^979200-TRY-STRD",
+    "name": "MSCI Turkey Price Index (TRY)"
+  },
+  {
+    "country": "UKR",
+    "code": "136641",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Ukraine Price Index (UAH)"
+  },
+  {
+    "country": "ARE",
+    "code": "133717",
+    "currency": "LOC",
+    "yahoo": "^133717-AED-STRD",
+    "name": "MSCI UAE Price Index (AED)"
+  },
+  {
+    "country": "GBR",
+    "code": "982600",
+    "currency": "GBP",
+    "yahoo": "^982600-GBP-STRD",
+    "name": "MSCI United Kingdom Price Index (GBP)"
+  },
+  {
+    "country": "USA",
+    "code": "984000",
+    "currency": "USD",
+    "yahoo": "^984000-USD-STRD",
+    "name": "MSCI USA Price Index (USD)"
+  },
+  {
+    "country": "VNM",
+    "code": "136647",
+    "currency": "VND",
+    "yahoo": "^136647-VND-STRD",
+    "name": "MSCI Vietnam Price Index (VND)"
+  },
+  {
+    "country": "ZWE",
+    "code": "700873",
+    "currency": "LOC",
+    "yahoo": "",
+    "name": "MSCI Zimbabwe Price Index (ZWG)"
+  }
+]

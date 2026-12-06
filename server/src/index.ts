@@ -1,0 +1,339 @@
+import { demo, root } from "./env.js";
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import { rateLimit } from "express-rate-limit";
+import pino from "pino";
+import { DateTime } from "luxon";
+import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import type {
+  Market,
+  MarketConfig,
+  Quote,
+  Snapshot,
+} from "../../shared/types.js";
+import { markets } from "./markets.config.js";
+import { expectedSession, hours } from "./hours.js";
+import { cache, history, persist, seed, closeDb } from "./storage.js";
+import {
+  batchQuotes,
+  providersFor,
+  type Observation,
+} from "./providers.js";
+import { demoQuote } from "./demo.js";
+
+const log = pino(),
+  app = express(),
+  clients = new Set<express.Response>();
+const checked = new Map<string, string>(),
+  issues = new Map<string, string>(),
+  retry = new Map<string, number>(),
+  due = new Map<string, number>();
+const providerState = new Map<string, { state: string; checked: number }>(),
+  wasLive = new Map<string, boolean>();
+let stopping = false,
+  polling = false;
+seed(markets);
+const providers = new Map(markets.map(m => [m.id, providersFor(m)]));
+function enabled(m: MarketConfig) {
+  return demo ? Boolean(expectedSession(m, DateTime.utc())) : !!providers.get(m.id)?.length;
+}
+if (demo) for (const m of markets.filter(enabled)) persist(m.id, demoQuote(m));
+function outdated(m: MarketConfig, q: Quote, now: DateTime, live: boolean) {
+  const expected = expectedSession(m, q.frequency === "eod" ? now.minus({ days: 1 }) : now.minus({ minutes: 25 }));
+  if (!expected) return +now - Date.parse(q.asOf) > 7 * 86400000;
+  return (
+    Boolean(expected && q.sessionDate < expected) ||
+    (q.frequency !== "eod" && live &&
+      q.sessionDate === now.setZone(m.timezone).toISODate() &&
+      +now - Date.parse(q.asOf) > 35 * 60000)
+  );
+}
+function market(m: MarketConfig, now = DateTime.utc()): Market {
+  const reported = providerState.get(m.id);
+  const schedule = hours(
+    m,
+    now,
+    reported && Date.now() - reported.checked < 90000
+      ? reported.state
+      : undefined,
+  );
+  const q = cache.get(m.id) || null;
+  const stale = q && outdated(m, q, now, schedule.status === "LIVE");
+  return {
+    ...m,
+    ...schedule,
+    feedAvailable: enabled(m),
+    quote: q,
+    lastChecked: checked.get(m.id) || null,
+    feedIssue:
+      issues.get(m.id) ||
+      (stale ? "Provider has not published a recent quote" : null),
+  };
+}
+const snapshot = (): Snapshot => ({
+  markets: markets.map((m) => market(m)),
+  demo,
+  serverTime: new Date().toISOString(),
+});
+function event(res: express.Response, name: string, data: unknown) {
+  res.write("event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n");
+  if (res.writableLength > 1024 * 1024) res.end();
+}
+function broadcast(name: string, data: unknown) {
+  for (const c of clients) event(c, name, data);
+}
+const hashes = new Map<string, string>();
+function pushChanges() {
+  const changes = [];
+  for (const cfg of markets) {
+    const m = market(cfg);
+    const fields = {
+      id: m.id,
+      status: m.status,
+      nextOpen: m.nextOpen,
+      nextClose: m.nextClose,
+      timeline: m.timeline,
+      quote: m.quote,
+      feedIssue: m.feedIssue,
+    };
+    const hash = JSON.stringify(fields);
+    if (hashes.get(m.id) !== hash) {
+      hashes.set(m.id, hash);
+      changes.push({ ...fields, lastChecked: m.lastChecked });
+    }
+  }
+  if (changes.length) broadcast("changes", { markets: changes });
+}
+async function read(m: MarketConfig, batched: Observation | undefined) {
+  if (demo) return demoQuote(m);
+  const prev = cache.get(m.id);
+  const now = DateTime.utc(),
+    live = hours(m, now).status === "LIVE";
+  let newest = batched;
+  if (
+    batched &&
+    !outdated(m, batched.quote, now, live) &&
+    prev?.sessionDate === batched.quote.sessionDate &&
+    history(m.id, prev.sessionDate).length > 1 &&
+    m.id !== "arg"
+  )
+    return batched;
+  for (const provider of providers.get(m.id) ?? []) {
+    try {
+      const obs = await provider.read(m);
+      const candidate = {
+        ...obs,
+        marketState: batched?.marketState ?? obs.marketState,
+      };
+      if (
+        !newest ||
+        Date.parse(candidate.quote.asOf) >= Date.parse(newest.quote.asOf)
+      )
+        newest = candidate;
+      if (!outdated(m, newest.quote, now, live)) return newest;
+    } catch {
+      /* The next adapter may have coverage for this symbol. */
+    }
+  }
+  if (newest) return newest;
+  throw Error("Price feed unavailable");
+}
+async function poll() {
+  if (polling || stopping) return;
+  polling = true;
+  try {
+    const now = DateTime.utc();
+    const batch = markets.filter((m) => {
+      if (!enabled(m)) return false;
+      const live = hours(m, now).status === "LIVE",
+        transition = wasLive.has(m.id) && live !== wasLive.get(m.id);
+      wasLive.set(m.id, live);
+      return transition || Date.now() >= (due.get(m.id) || 0);
+    });
+    if (!batch.length) return;
+    const values = demo
+      ? new Map<string, Observation>()
+      : await batchQuotes(batch.filter(m => m.symbol));
+    let failed = 0;
+    for (let i = 0; i < batch.length && !stopping; i += 4) {
+      await Promise.all(
+        batch.slice(i, i + 4).map(async (m) => {
+          const normal = hours(m).status === "LIVE" ? 25000 : 3600000;
+          try {
+            const obs = await read(m, values.get(m.id));
+            if (stopping) return;
+            const prior = cache.get(m.id);
+            if (
+              !prior ||
+              prior.asOf !== obs.quote.asOf ||
+              prior.level !== obs.quote.level ||
+              prior.previousClose !== obs.quote.previousClose ||
+              obs.points.length > 1
+            )
+              persist(m.id, obs);
+            const state = "marketState" in obs ? obs.marketState : undefined;
+            if (typeof state === "string")
+              providerState.set(m.id, { state, checked: Date.now() });
+            checked.set(m.id, new Date().toISOString());
+            issues.delete(m.id);
+            retry.delete(m.id);
+            due.set(m.id, Date.now() + (obs.quote.frequency === "eod" ? 3600000 : normal));
+            // Recheck delayed closing prints until a post-close observation is available.
+            const localNow = DateTime.now().setZone(m.timezone);
+            if (
+              normal > 25000 &&
+              prior &&
+              expectedSession(m, localNow) === localNow.toISODate() &&
+              Date.now() - Date.parse(obs.quote.asOf) < 45 * 60000
+            )
+              due.set(m.id, Date.now() + 60000);
+          } catch {
+            failed++;
+            const n = (retry.get(m.id) || 0) + 1;
+            retry.set(m.id, n);
+            issues.set(m.id, "Price feed unavailable");
+            due.set(
+              m.id,
+              Date.now() + Math.min(3600000, 15000 * 2 ** Math.min(8, n)),
+            );
+          }
+        }),
+      );
+      if (!stopping) pushChanges();
+    }
+    log.info({ event: "poll", markets: batch.length, failed, demo });
+  } finally {
+    polling = false;
+  }
+}
+app.disable("x-powered-by");
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "script-src": ["'self'"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", "blob:"],
+        "connect-src": ["'self'"],
+        "upgrade-insecure-requests": null,
+      },
+    },
+  }),
+);
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN?.split(",") ?? [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+    ],
+  }),
+);
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 60000,
+    limit: 240,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
+  (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
+);
+app.get("/api/markets", (_, res) => res.json(snapshot()));
+app.get("/api/markets/:id/intraday", (req, res) => {
+  const m = markets.find((m) => m.id === req.params.id);
+  if (!m) {
+    res.status(404).json({ error: "Unknown market" });
+    return;
+  }
+  const date = cache.get(m.id)?.sessionDate;
+  res.json({
+    id: m.id,
+    sessionDate: date ?? null,
+    points: date ? history(m.id, date) : [],
+  });
+});
+app.get("/api/timeline", (req, res) => {
+  const raw = req.query.date;
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    res.status(400).json({ error: "Expected YYYY-MM-DD" });
+    return;
+  }
+  const day = DateTime.fromISO(raw, { zone: "utc" });
+  if (!day.isValid) {
+    res.status(400).json({ error: "Invalid date" });
+    return;
+  }
+  res.json({
+    date: raw,
+    sessions: Object.fromEntries(
+      markets.map((m) => [m.id, hours(m, day).timeline]),
+    ),
+  });
+});
+app.get("/api/status", (_, res) =>
+  res.json({
+    demo,
+    serverTime: new Date().toISOString(),
+    markets: markets.length,
+    countries: new Set(markets.map(m => m.country)).size,
+    configuredFeeds: markets.filter(enabled).length,
+    withQuotes: markets.filter(m => cache.has(m.id)).length,
+    providerIssues: Object.fromEntries(issues),
+    connections: clients.size,
+  }),
+);
+app.get("/api/events", (req, res) => {
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  res.flushHeaders();
+  clients.add(res);
+  event(res, "snapshot", snapshot());
+  req.on("close", () => clients.delete(res));
+});
+app.use("/api", (_, res) =>
+  res.status(404).json({ error: "Unknown API endpoint" }),
+);
+const dist = resolve(root, "client/dist");
+if (existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html")));
+}
+const port = Number(process.env.PORT || 4100),
+  server = app.listen(port, process.env.HOST || "127.0.0.1", () => {
+    const address = server.address();
+    log.info({
+      event: "ready",
+      port: typeof address === "object" ? address?.port : port,
+      demo,
+      entries: markets.length,
+      cachedQuotes: cache.size,
+    });
+    void poll();
+  });
+const pollTimer = setInterval(() => void poll(), 5000),
+  heartbeat = setInterval(() => {
+    pushChanges();
+    broadcast("heartbeat", { time: new Date().toISOString() });
+  }, 15000);
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  clearInterval(pollTimer);
+  clearInterval(heartbeat);
+  for (const c of clients) c.end();
+  server.close(() => {
+    closeDb();
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
