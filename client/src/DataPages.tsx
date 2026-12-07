@@ -2,10 +2,12 @@ import {pageTitle,path} from "./Navigation";
 import {Heatmap} from "./Heatmap";
 import {Screener} from "./Screener";
 import { Compare } from "./Compare";
+import { Calendar } from "./Calendar";
 import "./tables.css";
 
 export function DataPages({now}:{now:number}){
   switch(path){
+    case "/calendar": return <Calendar/>;
     case "/compare": return <Compare/>;
     case "/heatmap": return <Heatmap/>;
     case "/screener": return <Screener now={now}/>;
