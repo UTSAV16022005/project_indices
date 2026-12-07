@@ -25,6 +25,18 @@ test("create an account, save a market, sign out and recover the watchlist on si
   await expect(page).toHaveURL(/market=jpn$/);
   await page.getByRole("button", { name: "Save to watchlist" }).click();
   await expect(page.getByRole("button", { name: "Saved to watchlist" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto(server.url + "/watchlist");
+  await expect(page.getByRole("link", {name:"Nikkei 225",exact:true})).toBeVisible();
+  await page.getByLabel("New list name").fill("Regional desk");
+  await page.getByRole("button", {name:"Create list"}).click();
+  await page.getByLabel("Add index").selectOption("ind");
+  await expect(page.locator("tbody tr")).toContainText("India");
+  await page.goto(server.url + "/settings");
+  await page.getByLabel("Number format").selectOption("en-IN");
+  await expect(page.getByRole("status").filter({hasText:"Saved on this device and to your account."})).toBeVisible();
+  const account = (await (await page.request.get(server.url + "/api/account/session")).json()).user;
+  expect(account.lists[0]).toMatchObject({name:"Regional desk",markets:["ind"]});
+  expect(account.preferences.numberFormat).toBe("en-IN");
   const cookie = (await page.context().cookies()).find(c => c.name === "wmg_session")!;
   expect(cookie.httpOnly).toBe(true);
   await page.goto(login);

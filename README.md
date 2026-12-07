@@ -15,6 +15,24 @@ An interactive globe with a searchable directory of 249 ISO-coded countries and 
 - Use the WebGL globe or its Canvas fallback, with locally stored display preferences.
 - Create an account, save markets from their detail panels and reopen them from your watchlist.
 
+## Workspace pages
+
+Open the navigation rail on desktop or the bottom tabs on mobile. Pin the rail to keep its labels visible. Press Ctrl/Cmd+K to find a page or market, or press `?` for shortcuts. Market links such as `/?market=jpn` open the same detail panel from any page.
+
+| Page | What you can do | Preview |
+| --- | --- | --- |
+| Globe `/` | Explore the map, directory, movers and session timeline. | [Globe](docs/screenshots/page-globe.png) |
+| Heatmap `/heatmap` | Group equal-size index tiles by region or session, change the return period and open a market. | [Heatmap](docs/screenshots/page-heatmap.png) |
+| Screener `/screener` | Search, sort, select columns and export filtered indices to CSV. The URL preserves the view. | [Screener](docs/screenshots/page-screener.png) |
+| Compare `/compare?compare=usa,jpn,ind` | Compare up to five rebased indices and daily-return correlations for overlapping observations. | [Compare](docs/screenshots/page-compare.png) |
+| Calendar `/calendar` | Inspect exchange holidays, early closes and calendar coverage. Export the filtered month as an iCalendar file. | [Calendar](docs/screenshots/page-calendar.png) |
+| Hours `/hours` | View exchange clocks, lunch breaks and the next scheduled transition. | [Hours](docs/screenshots/page-hours.png) |
+| Data status `/status` | Inspect provider health, market data quality and observation dates. | [Data status](docs/screenshots/page-status.png) |
+| Settings `/settings` | Change display preferences, number format, market-detail time zone and landing page, or reset panel sizes and the rail pin. | [Settings](docs/screenshots/page-settings.png) |
+| Watchlist `/watchlist` | Create named lists, add or remove indices and reorder by dragging or using arrow buttons. Guests save lists in this browser. Signed-in accounts store them in MongoDB. | [Watchlist](docs/screenshots/page-watchlist.png) |
+
+Screenshots use the development fixture feed. Production comparison history comes from SQLite. `GET /api/markets/:id/history?range=1M` accepts `1M`, `6M`, `YTD` and `1Y`. It returns the last stored level for each available session in date order. A current session's level can still change. Existing installations recover available sessions from their intraday cache. Missing observations appear as gaps in coverage, and periods without a usable baseline have no reported return.
+
 ## Architecture
 
 ```mermaid

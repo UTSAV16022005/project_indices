@@ -96,6 +96,7 @@ function Settings() {
     </div>
   );
 }
+const RoutedPages = memo(DataPages);
 export function App() {
   const s = useStore(),
     [now, setNow] = useState(Date.now);
@@ -183,7 +184,7 @@ export function App() {
           </button>
         )}
       </div>
-      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : <DataPages now={minute}/>}
+      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : <RoutedPages now={minute}/>}
       <footer className="footbar">
         <span>{s.demo ? "Demo data" : "Delayed & closing prices"}</span>
         <span role="status">

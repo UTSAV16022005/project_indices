@@ -6,7 +6,8 @@ import { z } from "zod";
 import { markets } from "./markets.config.js";
 
 import {destinations,formats,timezones,type Preferences} from "../../shared/preferences.js";
-type User = { email: string; salt: string; verifier: string; saved: string[]; preferences?:Partial<Preferences> };
+import { defaultList, type MarketList } from "../../shared/watchlist.js";
+type User = { email: string; salt: string; verifier: string; saved: string[]; lists?: MarketList[]; preferences?:Partial<Preferences> };
 type Session = { _id: string; userId: ObjectId; expiresAt: Date };
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 const marketIds = new Set(markets.map(m => m.id));
@@ -50,7 +51,7 @@ async function identify(req: express.Request) {
   const db = await database();
   return db.sessions.findOne({ _id: id, expiresAt: { $gt: new Date() } });
 }
-const profile = (user: User) => ({ email: user.email, saved: user.saved, ...(user.preferences && {preferences:user.preferences}) });
+const profile = (user: User) => ({ email: user.email, saved: user.saved, lists: user.lists ?? [], ...(user.preferences && {preferences:user.preferences}) });
 export const accounts = express.Router();
 accounts.use((req, res, next) => {
   if (!process.env.MONGODB_URI) {
@@ -64,7 +65,7 @@ accounts.use((req, res, next) => {
   }
   next();
 });
-accounts.use(express.json({ limit: "4kb" }));
+accounts.use(express.json({ limit: "32kb" }));
 accounts.get("/session", async (req, res) => {
   const session = await identify(req);
   const user = session ? await (await database()).users.findOne({ _id: session.userId }) : null;
@@ -120,6 +121,38 @@ accounts.put("/preferences",async(req,res)=>{
   const fields=Object.fromEntries(Object.entries(patch.data).map(([k,v])=>["preferences."+k,v]));
   await (await database()).users.updateOne({_id:session.userId},{$set:fields});
   res.sendStatus(204);
+});
+const listSchema = z.object({
+  id: z.string().regex(/^(default|[a-z0-9-]{1,48})$/),
+  name: z.string().trim().min(1).max(64),
+  markets: z.array(z.string().max(80)).max(500).refine(ids => new Set(ids).size === ids.length)
+}).strict();
+accounts.put("/lists/:id", async (req, res) => {
+  const session = await identify(req);
+  if (!session) { res.status(401).json({error: "Sign in to change this watchlist."}); return; }
+  const patch = z.object({before: listSchema.nullable(), after: listSchema.nullable()}).safeParse(req.body);
+  if (!patch.success) { res.status(400).json({error: "Invalid watchlist."}); return; }
+  const {before, after} = patch.data, id = req.params.id;
+  if ((!before && !after) || [before, after].some(list => list && list.id !== id)
+    || after?.markets.some(m => !marketIds.has(m) && !before?.markets.includes(m))
+    || (id === "default" && after?.name !== defaultList().name)) {
+    res.status(400).json({error: "Invalid watchlist change."}); return;
+  }
+  const {users} = await database();
+  const user = await users.findOne({_id: session.userId});
+  if (!user) { res.status(401).json({error: "Sign in again."}); return; }
+  const lists = user.lists ?? [];
+  const current = id === "default" ? defaultList(user.saved) : lists.find(list => list.id === id) ?? null;
+  const conflict = () => res.status(409).json({error: "This watchlist changed elsewhere. Review the refreshed list and retry."});
+  if (JSON.stringify(current) !== JSON.stringify(before)) { conflict(); return; }
+  if (!current && lists.length >= 30) { res.status(400).json({error: "This account already has 30 named lists."}); return; }
+  const filter = id === "default" ? {saved: user.saved} : {lists: user.lists ?? {$exists: false as const}};
+  const update = id === "default" ? {saved: after!.markets} : {lists: current
+    ? lists.flatMap(list => list.id !== id ? [list] : after ? [after] : [])
+    : [...lists, after!] };
+  const updated = await users.findOneAndUpdate({_id: user._id, ...filter}, {$set: update}, {returnDocument:"after"});
+  if (!updated) { conflict(); return; }
+  res.json({user:profile(updated)});
 });
 accounts.put("/saved/:market", async (req, res) => {
   const session = await identify(req);

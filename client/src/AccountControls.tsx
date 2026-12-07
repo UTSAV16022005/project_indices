@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { Bookmark, BookmarkCheck, UserRound } from "lucide-react";
 import { accountRequest, loadSession, setUser, useAccount, type Account } from "./account";
 
+export function AccountSessionState() {
+  const error = useAccount(s => s.sessionError);
+  return error ? <p role="alert">{error} <button onClick={() => void loadSession().catch(() => {})}>Retry</button></p> : <p role="status">Loading account…</p>;
+}
+
 export function AccountLink() {
   const session = useAccount(s => s.session);
   useEffect(() => { void loadSession().catch(() => {}); }, []);

@@ -1,16 +1,13 @@
 import { DateTime } from "luxon";
 import type { Hours, MarketConfig, Status } from "../../shared/types.js";
 
+import { sessionTimes } from "../../shared/session-times.js";
+
 type Interval = [DateTime, DateTime];
 export function sessionsFor(m: MarketConfig, day: DateTime): Interval[] {
   const local = day.setZone(m.timezone).startOf("day");
   const key = local.toISODate()!;
-  if (m.calendarRange && (key < m.calendarRange[0] || key > m.calendarRange[1])) return [];
-  const times =
-    m.overrides?.[key] ??
-    (!m.weekdays.includes(local.weekday) || m.holidays.includes(key)
-      ? []
-      : (m.weeklySessions?.[local.weekday] ?? m.sessions));
+  const times = sessionTimes(m, key, local.weekday);
   return times.map(([a, b]) => {
     const at = (s: string) => {
       const [hour, minute] = s.split(":").map(Number);

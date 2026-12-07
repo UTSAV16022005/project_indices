@@ -1,10 +1,11 @@
 import { create } from "zustand";
 
 import type { Preferences } from "../../shared/preferences";
-export type Account = { email: string; saved: string[]; preferences?:Partial<Preferences> };
+import type { MarketList } from "../../shared/watchlist";
+export type Account = { email: string; saved: string[]; lists?:MarketList[]; preferences?:Partial<Preferences> };
 type Session = { enabled: boolean; user: Account | null };
 
-export const useAccount = create<{ session: Session | null }>(() => ({ session: null }));
+export const useAccount = create<{ session: Session | null; sessionError?: string }>(() => ({ session: null }));
 export function setUser(user: Account | null) {
   useAccount.setState({ session: { enabled: true, user } });
 }
@@ -30,8 +31,14 @@ export async function accountRequest<T>(path: string, method = "GET", body?: unk
 }
 
 export async function loadSession() {
-  const session = await accountRequest<Session>("session");
-  useAccount.setState({ session });
+  useAccount.setState({ sessionError: undefined });
+  try {
+    const session = await accountRequest<Session>("session");
+    useAccount.setState({ session });
+  } catch (error) {
+    useAccount.setState({ sessionError: (error as Error).message });
+    throw error;
+  }
 }
 export function marketUrl(id: string | null) {
   return id && /^[a-z0-9_-]{1,80}$/i.test(id) ? "/?market=" + encodeURIComponent(id) : "/";

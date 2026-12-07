@@ -77,7 +77,7 @@ function market(m: MarketConfig, now = DateTime.utc()): Market {
     ...m,
     ...schedule,
     quality: !q ? undefined : stale ? "Stale" : demo || q.source.toLowerCase().includes("indicative") ? "Indicative"
-      : q.frequency === "eod" ? "Closing price" : q.delayed ? "Delayed" : "Live",
+      : q.frequency === "eod" ? "Closing price" : q.delayed || schedule.status !== "LIVE" ? "Delayed" : "Live",
     feedAvailable: enabled(m),
     quote: q,
     lastChecked: checked.get(m.id) || null,

@@ -27,7 +27,7 @@ export function Badge({ m }: { m: Market }) {
     </span>
   );
 }
-function Sparkline({ points, change }: { points: Point[]; change: number }) {
+export function Sparkline({ points, change }: { points: Point[]; change: number }) {
   if (points.length < 2) return <div className="chart-empty">Intraday observations pending</div>;
   const lo = Math.min(...points.map((p) => p.v)),
     hi = Math.max(...points.map((p) => p.v)),
