@@ -3,7 +3,7 @@ import { Activity, Check, Globe2, Moon, Settings2, Sun } from "lucide-react";
 import type { Market } from "../../shared/types";
 import { connect, useStore } from "./state";
 import { Navigation, path, pageTitle } from "./Navigation";
-import { Heatmap } from "./Heatmap";
+import { DataPages } from "./DataPages";
 import "./pages.css";
 import { countdown, direction, number, shortName, signed } from "./format";
 import { marketSummary } from "./marketSummary";
@@ -181,7 +181,7 @@ export function App() {
           </button>
         )}
       </div>
-      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : path === "/heatmap" ? <Heatmap/> : <main className="data-page"><h1>{pageTitle}</h1><a href="/">Return to globe</a></main>}
+      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : <DataPages now={minute}/>}
       <footer className="footbar">
         <span>{s.demo ? "Demo data" : "Delayed & closing prices"}</span>
         <span role="status">
