@@ -5,10 +5,12 @@ import { Compare } from "./Compare";
 import { Calendar } from "./Calendar";
 import { Hours } from "./Hours";
 import { DataStatus } from "./DataStatus";
+import { SettingsPage } from "./SettingsPage";
 import "./tables.css";
 
 export function DataPages({now}:{now:number}){
   switch(path){
+    case "/settings": return <SettingsPage/>;
     case "/status": return <DataStatus/>;
     case "/hours": return <Hours now={now}/>;
     case "/calendar": return <Calendar/>;

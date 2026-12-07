@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { SaveMarket } from "./AccountControls";
+import {usePreferences} from "./preferences";
 import { loadSession, useAccount } from "./account";
 import { Search, X, Clock3, ArrowLeft, Globe2, CalendarDays, ChevronRight, ListFilter } from "lucide-react";
 import { regions, type Market, type Point } from "../../shared/types";
@@ -89,10 +90,11 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
       .catch(() => {});
     return () => abort.abort();
   }, [m.id, q?.asOf, q?.sessionDate]);
+  const timezone=usePreferences(p=>p.timezone);
   const local = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: m.timezone,
+    timeZone: timezone==="exchange"?m.timezone:timezone==="UTC"?"UTC":undefined,
     timeZoneName: "short",
   });
   return (
@@ -161,7 +163,7 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
         )}
         <div className="detail-time">
           <Clock3 size={14} />
-          <span>Exchange time</span>
+          <span>{timezone==="exchange"?"Exchange time":timezone==="UTC"?"UTC":"Device time"}</span>
           <b>{local.format(now)}</b>
         </div>
         {q && (

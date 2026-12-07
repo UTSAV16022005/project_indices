@@ -5,7 +5,8 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { markets } from "./markets.config.js";
 
-type User = { email: string; salt: string; verifier: string; saved: string[] };
+import {destinations,formats,timezones,type Preferences} from "../../shared/preferences.js";
+type User = { email: string; salt: string; verifier: string; saved: string[]; preferences?:Partial<Preferences> };
 type Session = { _id: string; userId: ObjectId; expiresAt: Date };
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 const marketIds = new Set(markets.map(m => m.id));
@@ -49,7 +50,7 @@ async function identify(req: express.Request) {
   const db = await database();
   return db.sessions.findOne({ _id: id, expiresAt: { $gt: new Date() } });
 }
-const profile = (user: User) => ({ email: user.email, saved: user.saved });
+const profile = (user: User) => ({ email: user.email, saved: user.saved, ...(user.preferences && {preferences:user.preferences}) });
 export const accounts = express.Router();
 accounts.use((req, res, next) => {
   if (!process.env.MONGODB_URI) {
@@ -109,6 +110,16 @@ accounts.post("/logout", async (req, res) => {
   const id = sessionId(req);
   if (id) await (await database()).sessions.deleteOne({ _id: id });
   res.clearCookie(cookieName, cookieOptions).sendStatus(204);
+});
+const preferencePatch=z.object({light:z.boolean(),accessible:z.boolean(),timezone:z.enum(timezones),numberFormat:z.enum(formats),landing:z.enum(destinations)}).partial().strict();
+accounts.put("/preferences",async(req,res)=>{
+  const session=await identify(req);
+  if(!session){res.status(401).json({error:"Sign in to sync settings."});return;}
+  const patch=preferencePatch.safeParse(req.body);
+  if(!patch.success||!Object.keys(patch.data).length){res.status(400).json({error:"Invalid settings."});return;}
+  const fields=Object.fromEntries(Object.entries(patch.data).map(([k,v])=>["preferences."+k,v]));
+  await (await database()).users.updateOne({_id:session.userId},{$set:fields});
+  res.sendStatus(204);
 });
 accounts.put("/saved/:market", async (req, res) => {
   const session = await identify(req);

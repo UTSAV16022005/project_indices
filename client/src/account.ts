@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
-export type Account = { email: string; saved: string[] };
+import type { Preferences } from "../../shared/preferences";
+export type Account = { email: string; saved: string[]; preferences?:Partial<Preferences> };
 type Session = { enabled: boolean; user: Account | null };
 
 export const useAccount = create<{ session: Session | null }>(() => ({ session: null }));

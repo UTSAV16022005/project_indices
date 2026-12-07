@@ -3,6 +3,7 @@ import { Globe2, Grid2X2, ListFilter, ChartNoAxesCombined, CalendarDays, Bookmar
 import { AccountLink } from "./AccountControls";
 import { useStore } from "./state";
 import { marketUrl } from "./account";
+import {explicitHome} from "./preferences";
 
 export const pages = [
   ["/", "Globe", Globe2], ["/heatmap", "Heatmap", Grid2X2], ["/screener", "Screener", ListFilter],
@@ -18,6 +19,7 @@ export function Navigation() {
   const [sheet, show] = useState<"More" | "Search" | "Keyboard shortcuts" | null>(null);
   const [query, search] = useState("");
   const markets = useStore(s => s.markets);
+  useEffect(()=>{const reset=()=>pin(false);window.addEventListener("layout-reset",reset);return ()=>window.removeEventListener("layout-reset",reset);},[]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (sheet) dialog.current?.showModal(); else dialog.current?.close(); }, [sheet]);
   useEffect(() => {
@@ -35,7 +37,7 @@ export function Navigation() {
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   }, []);
   function links(items: readonly (typeof pages[number])[]) {
-    return items.map(([url, label, Icon]) => <a key={url} href={url} title={label} aria-label={label} aria-current={path === url ? "page" : undefined}><Icon size={18}/><span>{label}</span></a>);
+    return items.map(([url, label, Icon]) => <a key={url} href={url==="/"?explicitHome():url} title={label} aria-label={label} aria-current={path === url ? "page" : undefined}><Icon size={18}/><span>{label}</span></a>);
   }
   const primary = pages.filter(([url]) => ["/","/heatmap","/screener","/watchlist"].includes(url));
   const results = markets.filter(m => (m.name+" "+m.indexName+" "+m.id+" "+m.exchange).toLowerCase().includes(query.toLowerCase()));

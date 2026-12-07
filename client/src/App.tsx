@@ -5,6 +5,7 @@ import { connect, useStore } from "./state";
 import { Navigation, path, pageTitle } from "./Navigation";
 import { DataPages } from "./DataPages";
 import "./pages.css";
+import {bindPreferences,explicitHome} from "./preferences";
 import { countdown, direction, number, shortName, signed } from "./format";
 import { marketSummary } from "./marketSummary";
 import { Workspace } from "./Workspace";
@@ -98,6 +99,7 @@ function Settings() {
 export function App() {
   const s = useStore(),
     [now, setNow] = useState(Date.now);
+  useEffect(bindPreferences,[]);
   const mounted = useRef(now);
   const minute = Math.floor(now / 60000) * 60000;
   const summary = useMemo(() => marketSummary(s.markets, minute), [s.markets, minute]);
@@ -130,7 +132,7 @@ export function App() {
   return (
     <div className="app-shell"><Navigation/><div className="terminal" id="overview">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="World Markets Globe home">
+        <a className="brand" href={explicitHome()} aria-label="World Markets Globe home">
           <Globe2 size={22} strokeWidth={1.6} />
           World Markets Globe
         </a>

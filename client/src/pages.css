@@ -36,3 +36,4 @@
 .data-page{padding:16px 12px}.tile-grid{grid-template-columns:repeat(auto-fill, minmax(96px,1fr))}.controls{gap:8px}.controls label{font-size:12px}.heat-key{flex-wrap:wrap}
 }
 
+.preference-form{max-width:650px}.preference-form>label,.preference-form>div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--rule)}.preference-form select{min-width:155px}
