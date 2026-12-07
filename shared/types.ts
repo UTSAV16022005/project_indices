@@ -60,6 +60,7 @@ export interface Point {
   v: number;
 }
 export interface Market extends MarketConfig, Hours {
+  quality?: "Live" | "Delayed" | "Closing price" | "Indicative" | "Stale";
   feedAvailable: boolean;
   quote: Quote | null;
   feedIssue: string | null;
