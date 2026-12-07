@@ -17,7 +17,7 @@ import type {
 } from "../../shared/types.js";
 import { markets } from "./markets.config.js";
 import { expectedSession, hours } from "./hours.js";
-import { cache, history, persist, seed, closeDb, periodReturns } from "./storage.js";
+import { cache, history, persist, seed, closeDb, periodReturns, dailyBars } from "./storage.js";
 import {
   batchQuotes,
   providersFor,
@@ -274,6 +274,16 @@ app.use(
 app.use("/api/account", accounts);
 app.get("/api/markets", (_, res) => res.json(snapshot()));
 app.get("/api/returns", (_, res) => res.json(periodReturns()));
+app.get("/api/markets/:id/history", (req,res)=>{
+  const m=markets.find(m=>m.id===req.params.id);
+  if(!m){res.status(404).json({error:"Unknown market"});return;}
+  const end=DateTime.now().setZone(m.timezone);
+  const starts={"1M":end.minus({months:1}),"6M":end.minus({months:6}),YTD:end.startOf("year"),"1Y":end.minus({years:1})};
+  const range=req.query.range??"1M";
+  if(typeof range!=="string" || !Object.hasOwn(starts,range)){res.status(400).json({error:"Choose 1M, 6M, YTD or 1Y"});return;}
+  const bars=dailyBars(m.id,starts[range as keyof typeof starts].toISODate()!,end.toISODate()!);
+  res.json({id:m.id,range,bars});
+});
 app.get("/api/markets/:id/intraday", (req, res) => {
   const m = markets.find((m) => m.id === req.params.id);
   if (!m) {

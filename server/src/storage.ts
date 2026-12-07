@@ -87,6 +87,10 @@ export function seed(markets: MarketConfig[]) {
   }
 }
 const baseline = db.prepare("SELECT close FROM daily_prices WHERE id=? AND day<=? AND day>=date(?,'-7 days') ORDER BY day DESC LIMIT 1");
+const findDaily = db.prepare("SELECT day, close FROM daily_prices WHERE id=? AND day BETWEEN ? AND ? AND close>0 ORDER BY day");
+export function dailyBars(id:string,from:string,to:string){
+  return findDaily.all(id,from,to) as {day:string;close:number}[];
+}
 export function periodReturns() {
   const result: Record<string,Record<string,number>> = {};
   for(const [id,quote] of cache){
