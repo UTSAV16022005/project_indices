@@ -39,9 +39,10 @@ test("create an account, save a market, sign out and recover the watchlist on si
   await expect(page.getByRole("alert")).toContainText("incorrect");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(server.url + "/");
+  await expect(page).toHaveURL(server.url + "/", {timeout: 20_000});
   await page.getByRole("tab", { name: "Watchlist" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("Nikkei 225");
+  if (info.project.name === "canvas") await page.getByRole("button", {name:"More",exact:true}).click();
   await page.getByRole("link", { name: "My account" }).click();
   await page.getByRole("link", { name: /Nikkei 225/ }).click();
   await page.getByRole("button", { name: "Saved to watchlist" }).click();

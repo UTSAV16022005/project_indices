@@ -17,7 +17,7 @@ import type {
 } from "../../shared/types.js";
 import { markets } from "./markets.config.js";
 import { expectedSession, hours } from "./hours.js";
-import { cache, history, persist, seed, closeDb } from "./storage.js";
+import { cache, history, persist, seed, closeDb, periodReturns } from "./storage.js";
 import {
   batchQuotes,
   providersFor,
@@ -273,6 +273,7 @@ app.use(
 );
 app.use("/api/account", accounts);
 app.get("/api/markets", (_, res) => res.json(snapshot()));
+app.get("/api/returns", (_, res) => res.json(periodReturns()));
 app.get("/api/markets/:id/intraday", (req, res) => {
   const m = markets.find((m) => m.id === req.params.id);
   if (!m) {

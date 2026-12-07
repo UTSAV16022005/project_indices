@@ -21,6 +21,7 @@ type State = {
   markets: Market[];
   demo: boolean;
   connected: boolean;
+  loadFailed: boolean;
   seen: number;
   selected: string | null;
   untrackedCountry: string | null;
@@ -59,6 +60,7 @@ export const useStore = create<State>((set, get) => ({
   markets: [],
   demo: false,
   connected: false,
+  loadFailed: false,
   seen: 0,
   selected: initialSelected,
   untrackedCountry: initialCountry,
@@ -145,7 +147,7 @@ export function connect() {
     .then((s) => {
       if (active && !useStore.getState().seen) useStore.getState().snapshot(s);
     })
-    .catch(() => {});
+    .catch(() => { if(active) useStore.setState({loadFailed:true}); });
   source.addEventListener("snapshot", (e) =>
     useStore.getState().snapshot(JSON.parse(e.data)),
   );

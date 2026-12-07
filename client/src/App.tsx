@@ -2,7 +2,9 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { Activity, Check, Globe2, Moon, Settings2, Sun } from "lucide-react";
 import type { Market } from "../../shared/types";
 import { connect, useStore } from "./state";
-import { AccountLink } from "./AccountControls";
+import { Navigation, path, pageTitle } from "./Navigation";
+import { Heatmap } from "./Heatmap";
+import "./pages.css";
 import { countdown, direction, number, shortName, signed } from "./format";
 import { marketSummary } from "./marketSummary";
 import { Workspace } from "./Workspace";
@@ -18,7 +20,7 @@ const Tape = memo(function Tape({ lastClose }: { lastClose: boolean }) {
     <div className="tape" aria-label="Index ticker tape" tabIndex={0}>
       {quoted.length ? (
         quoted.map((m) => (
-          <button key={m.id} onClick={() => select(m.id)} title={m.indexName}>
+          <button key={m.id} onClick={() => path === "/" ? select(m.id) : location.assign("/?market="+m.id)} title={m.indexName}>
             <b>{shortName(m)}</b>
             <span className="num">{number(m.quote!.level)}</span>
             <span className={"num " + direction(m.quote!.percent)}>
@@ -101,7 +103,7 @@ export function App() {
   const summary = useMemo(() => marketSummary(s.markets, minute), [s.markets, minute]);
   const marketTitle = s.markets.find((m) => m.id === s.selected)?.indexName;
   useEffect(() => {
-    document.title = "World Markets Globe · " + (marketTitle || "Market overview");
+    document.title = (path === "/" && marketTitle ? "Globe · "+marketTitle : pageTitle) + " · World Markets Globe";
   }, [marketTitle]);
   useEffect(() => {
     const cleanup = connect(),
@@ -126,16 +128,16 @@ export function App() {
     : now - s.seen > 45000;
   const issues = s.markets.filter((m) => m.feedIssue).length;
   return (
-    <div className="terminal" id="overview">
+    <div className="app-shell"><Navigation/><div className="terminal" id="overview">
       <header className="topbar">
-        <a className="brand" href="#overview" aria-label="World Markets Globe home">
+        <a className="brand" href="/" aria-label="World Markets Globe home">
           <Globe2 size={22} strokeWidth={1.6} />
           World Markets Globe
         </a>
         <span className="workspace-name">Equities</span>
         <div className="nav-right">
           <time className="utc">{new Date(now).toISOString().slice(11, 19)} UTC</time>
-          <AccountLink />
+
           <button
             className="icon"
             title={s.light ? "Dark theme" : "Light theme"}
@@ -150,7 +152,7 @@ export function App() {
       {s.ticker && <Tape lastClose={summary.lastClose} />}
       <div className="status-bar" aria-label="Market session summary">
         <Activity size={15} />
-        <button aria-label="Show live countries" title={summary.lastClose ? "No tracked sessions open" : "Show open markets"} onClick={() => s.showCountries("Live")}>
+        <button aria-label="Show live countries" title={summary.lastClose ? "No tracked sessions open" : "Show open markets"} onClick={() => path === "/" ? s.showCountries("Live") : location.assign("/?status=Live")}>
           {summary.lastClose
             ? "Last close"
             : summary.live
@@ -173,13 +175,13 @@ export function App() {
           </span>
         )}
         {summary.next && (
-          <button className="next-session" onClick={() => s.select(summary.next.id)}>
+          <button className="next-session" onClick={() => path === "/" ? s.select(summary.next.id) : location.assign("/?market="+summary.next.id)}>
             Next open: {summary.next.exchange}{" "}
             {countdown(summary.next, minute).replace("Opens ", "")}
           </button>
         )}
       </div>
-      <Desk now={minute} lastClose={summary.lastClose} />
+      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : path === "/heatmap" ? <Heatmap/> : <main className="data-page"><h1>{pageTitle}</h1><a href="/">Return to globe</a></main>}
       <footer className="footbar">
         <span>{s.demo ? "Demo data" : "Delayed & closing prices"}</span>
         <span role="status">
@@ -188,6 +190,6 @@ export function App() {
         </span>
         <a href="/privacy-and-data/">Privacy and data</a>
       </footer>
-    </div>
+    </div></div>
   );
 }

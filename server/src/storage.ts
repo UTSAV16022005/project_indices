@@ -29,6 +29,10 @@ const putQuote = db.prepare("INSERT OR REPLACE INTO quotes VALUES(?,?)"),
 const findHistory = db.prepare(
   "SELECT value FROM history WHERE id=? AND day=?",
 );
+db.exec("CREATE TABLE IF NOT EXISTS daily_prices(id TEXT NOT NULL, day TEXT NOT NULL, close REAL NOT NULL, PRIMARY KEY(id,day))");
+const putDaily = db.prepare("INSERT OR REPLACE INTO daily_prices(id,day,close) VALUES(?,?,?)");
+// Bootstrap previously cached sessions from their last observed index level.
+db.exec(`INSERT OR IGNORE INTO daily_prices SELECT id, day, json_extract(value,'$[#-1].v') FROM history WHERE json_array_length(value)>0 AND json_extract(value,'$[#-1].v')>0`);
 export const cache = new Map<string, Quote>();
 for (const r of db.prepare("SELECT id,value FROM quotes").all() as {
   id: string;
@@ -50,6 +54,7 @@ export function persist(id: string, o: Observation) {
   db.exec("BEGIN IMMEDIATE");
   try {
     putQuote.run(id, JSON.stringify(o.quote));
+    putDaily.run(id,o.quote.sessionDate,o.quote.level);
     putHistory.run(id, o.quote.sessionDate, JSON.stringify(points));
     db.prepare(
       "DELETE FROM history WHERE id=? AND day NOT IN (SELECT day FROM history WHERE id=? ORDER BY day DESC LIMIT 7)",
@@ -80,5 +85,24 @@ export function seed(markets: MarketConfig[]) {
     const m = markets.find((m) => m.symbol === row.symbol);
     if (m && !cache.has(m.id)) persist(m.id, row);
   }
+}
+const baseline = db.prepare("SELECT close FROM daily_prices WHERE id=? AND day<=? AND day>=date(?,'-7 days') ORDER BY day DESC LIMIT 1");
+export function periodReturns() {
+  const result: Record<string,Record<string,number>> = {};
+  for(const [id,quote] of cache){
+    const date=new Date(quote.sessionDate+"T12:00:00Z");
+    const month=new Date(date);
+    month.setUTCDate(1); month.setUTCMonth(month.getUTCMonth()-1);
+    const lastDay=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,0)).getUTCDate();
+    month.setUTCDate(Math.min(date.getUTCDate(),lastDay));
+    const ends={ "1W":new Date(+date-7*86400000), "1M":month, YTD:new Date(Date.UTC(date.getUTCFullYear(),0,0)) };
+    result[id]={};
+    for(const [period,end] of Object.entries(ends)){
+      const day=end.toISOString().slice(0,10);
+      const row=baseline.get(id,day,day) as {close:number}|undefined;
+      if(row && row.close>0) result[id][period]=(quote.level/row.close-1)*100;
+    }
+  }
+  return result;
 }
 export const closeDb = () => db.close();
