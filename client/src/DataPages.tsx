@@ -3,10 +3,12 @@ import {Heatmap} from "./Heatmap";
 import {Screener} from "./Screener";
 import { Compare } from "./Compare";
 import { Calendar } from "./Calendar";
+import { Hours } from "./Hours";
 import "./tables.css";
 
 export function DataPages({now}:{now:number}){
   switch(path){
+    case "/hours": return <Hours now={now}/>;
     case "/calendar": return <Calendar/>;
     case "/compare": return <Compare/>;
     case "/heatmap": return <Heatmap/>;
