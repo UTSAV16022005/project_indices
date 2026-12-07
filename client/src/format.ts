@@ -1,6 +1,7 @@
 import type { Market } from "../../shared/types";
+export const direction = (n: number) => n > 0 ? "up" : n < 0 ? "down" : "flat";
 export const signed = (n: number, digits = 2) =>
-  (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(digits);
+  (n >= 0 ? "+" : "−") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const number = (n: number | null | undefined) =>
   n == null
     ? "—"

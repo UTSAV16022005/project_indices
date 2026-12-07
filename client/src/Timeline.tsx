@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import {
-  ChartGantt,
   ChevronDown,
   ChevronUp,
   ChevronLeft,
@@ -9,7 +8,7 @@ import {
 import { useStore, matches } from "./state";
 import { shortName } from "./format";
 import { Flag } from "./Directory";
-export function Timeline({ now }: { now: number }) {
+export function Timeline({ now, collapsed, toggle }: { now: number; collapsed: boolean; toggle: () => void }) {
   const s = useStore(),
     [all, setAll] = useState(false),
     [offset, setOffset] = useState(0),
@@ -55,10 +54,9 @@ export function Timeline({ now }: { now: number }) {
     <section id="timeline" className="panel timeline">
       <div className="panel-head">
         <div className="head-title">
-          <ChartGantt />
-          <h2>Session timeline</h2>
+          <h2><button onClick={toggle} aria-controls="session-rows" aria-expanded={!collapsed}>{collapsed ? <ChevronUp size={15}/> : <ChevronDown size={15}/>}Session timeline</button></h2>
         </div>
-        <div className="timeline-date">
+        <div className="timeline-date" hidden={collapsed}>
           <button
             aria-label="Previous timeline day"
             className="icon"
@@ -85,7 +83,7 @@ export function Timeline({ now }: { now: number }) {
           </button>
         </div>
       </div>
-      <div className="timeline-body">
+      <div className="timeline-body" id="session-rows" hidden={collapsed}>
         <div className="timeline-axis">
           <span>Exchange / index</span>
           <div>
@@ -148,7 +146,7 @@ export function Timeline({ now }: { now: number }) {
           {offset === 0 && shown.length > 0 && (
             <div className="now-track">
               <i style={{ left: pct + "%" }}>
-                <b>NOW</b>
+                <b>Now</b>
               </i>
             </div>
           )}
@@ -157,7 +155,7 @@ export function Timeline({ now }: { now: number }) {
           <p className="muted">No exchanges match the active filters.</p>
         )}
       </div>
-      <div className="timeline-foot">
+      <div className="timeline-foot" hidden={collapsed}>
         <span>
           <i />
           Scheduled session

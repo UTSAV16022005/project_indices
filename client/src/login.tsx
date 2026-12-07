@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowLeft, ArrowRight, Bookmark, Eye, EyeOff, Globe2, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Globe2, LogOut } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./login.css";
 import type { Snapshot } from "../../shared/types";
 import { accountRequest, loadSession, marketUrl, setUser, useAccount, type Account } from "./account";
+
+import "./pageTheme";
 
 const globe = marketUrl(new URLSearchParams(location.search).get("market"));
 
@@ -24,7 +26,6 @@ function Watchlist({ user }: { user: Account }) {
     finally { setBusy(false); }
   }
   return <section className="form-area">
-    <Bookmark className="section-icon" size={25}/>
     <h1>Your watchlist</h1><p className="intro">{user.email}</p>
     {user.saved.length ? <ul className="saved-list">{user.saved.map(id => {
       const m = markets.find(m => m.id === id);
@@ -60,15 +61,11 @@ function AccountPage() {
     setRegister(!register); setPassword(""); setVisible(false); setError("");
   }
   return <main className="account-layout">
-    <aside className="cover">
-      <a className="wordmark" href="/"><Globe2 size={30} strokeWidth={1.5}/>World Markets <b>Globe</b></a>
-      <div className="globe-art" aria-hidden="true"><div className="orbit"/><img src="/account-globe.webp" alt=""/></div>
-      <div className="cover-caption"><div className="caption-line"/><p>Your market<br/><em>atlas.</em></p></div>
-    </aside>
+    <header className="account-header"><a className="wordmark" href="/"><Globe2 size={22} strokeWidth={1.6}/>World Markets Globe</a></header>
     <div className="account-body">
       <nav className="back"><a href={globe}><ArrowLeft size={16}/> Back to globe</a></nav>
       {session?.user ? <Watchlist user={session.user}/> : <section className="form-area">
-        <h1>{register ? "Create an account" : "Welcome back."}</h1>
+        <h1>{register ? "Create an account" : "Sign in"}</h1>
         <p className="intro">{register ? "Build a watchlist of the markets you follow." : "Sign in to your market watchlist."}</p>
         <form onSubmit={submit}>
           <label htmlFor="email">Email address</label>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Market } from "../../shared/types";
 import { markets } from "../../server/src/markets.config";
-import { color, sessionPalette } from "../src/globe/geo";
+import { color, type MapColors } from "../src/globe/geo";
 import { overview, worldView } from "../src/globe/framing";
 
 function listing(id: string, lng: number, country = id): Market {
@@ -12,11 +12,12 @@ function listing(id: string, lng: number, country = id): Market {
 
 test("live colour uses exchange hours, including when no quote is available", () => {
   const m = listing("a", 0);
-  assert.equal(color(m, false, true, true), sessionPalette.open);
-  assert.equal(color(m, true, true, true), sessionPalette.accessibleOpen);
-  assert.equal(color(m, false, false, true), sessionPalette.other);
-  assert.equal(color({ ...m, status: "UNKNOWN" }, false, true, true), sessionPalette.other);
-  assert.equal(color(undefined, false, false, true), sessionPalette.other);
+  const palette: MapColors = { ocean:"#333333", land:"#444444", "no-quote":"#555555", flat:"#888888", gain:"#008844", loss:"#aa2222", "open-land":"#bbbbbb", "map-line":"#111111", graticule:"#666666" };
+  assert.equal(color(m, true, true, palette), palette["open-land"]);
+  assert.equal(color(m, true, true, {...palette, gain:"#5588bb"}), palette["open-land"]);
+  assert.equal(color(m, false, true, palette), palette.land);
+  assert.equal(color({ ...m, status: "UNKNOWN" }, true, true, palette), palette.land);
+  assert.equal(color(undefined, false, true, palette), palette.land);
 });
 
 test("world view frames the live cluster across the date line and counts a country once", () => {

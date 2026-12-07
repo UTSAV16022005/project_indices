@@ -16,10 +16,10 @@ import {
 } from "lucide-react";
 import { useStore, matches } from "./state";
 import { countryByIso } from "./countries";
-import { signed, shortName, shortDate } from "./format";
+import { direction, signed, shortName, shortDate } from "./format";
 import type { GlobeInput, GlobeController, Country } from "./globe/geo";
-import { sessionPalette } from "./globe/geo";
-export function Globe() {
+
+export function Globe({lastClose}: {lastClose: boolean}) {
   const s = useStore(),
     host = useRef<HTMLDivElement>(null),
     controller = useRef<GlobeController | null>(null),
@@ -162,14 +162,13 @@ export function Globe() {
     ? s.markets.find((m) => m.country === hover.iso && input.visible.has(m.id))
     : null;
   return (
-    <section className="panel globe-card">
+    <section className="panel globe-card" id="market-globe">
       <div className="panel-head">
         <div className="head-title">
-          <Globe2 />
-          <h2>Market globe</h2>
+          <h1>Market globe</h1>
         </div>
         <div className="map-modes" role="group" aria-label="Globe colouring">
-          <button aria-pressed={!input.liveOnly} onClick={() => s.setFilter("All")}>Price change</button>
+          <button aria-pressed={!input.liveOnly} onClick={() => s.setFilter("All")}>{lastClose ? "Last close" : "Price change"}</button>
           <button aria-pressed={input.liveOnly} onClick={() => s.setFilter("Live")}>Live now</button>
         </div>
         <div className="layer-wrap">
@@ -214,8 +213,6 @@ export function Globe() {
         </div>
       </div>
       <div className="globe-stage">
-        <div className="orbit orbit-a" />
-        <div className="orbit orbit-b" />
         <div className="map-host" ref={host} />
         {loading && <span className="map-message">Loading geography…</span>}
         {failure && (
@@ -256,16 +253,16 @@ export function Globe() {
       <div className="globe-legend">
         {input.liveOnly ? <>
           <span>Market hours</span>
-          <span className="legend-key"><i style={{background: s.accessible ? sessionPalette.accessibleOpen : sessionPalette.open}} /> Open now</span>
-          <span className="legend-key"><i style={{background: sessionPalette.other}} /> Other countries</span>
+          <span className="legend-key"><i style={{background: "var(--open-land)"}} /> Open now</span>
+          <span className="legend-key"><i style={{background: "var(--land)"}} /> Other countries</span>
         </> : <>
-        <span>Session change</span>
+        <span>{lastClose ? "Last close change" : "Session change"}</span>
         <div className="scale">
           <small>−3%</small>
-          <i />
+          <i className="loss-strong"/><i className="loss-mid"/><i className="loss-low"/><i className="flat-key"/><i className="gain-low"/><i className="gain-mid"/><i className="gain-strong"/>
           <small>+3%</small>
         </div>
-        <span className="untracked"><i style={{ background: "#b5c5cf" }} />No quote</span>
+        <span className="untracked"><i style={{ background: "var(--no-quote)" }} />No quote</span>
         <span className="untracked">
           <i />
           Untracked
@@ -286,7 +283,7 @@ export function Globe() {
             {shortName(hovered)} · {hovered.status === "UNKNOWN" ? "Hours unknown" : hovered.status.toLowerCase()}
           </span>
           <strong
-            className={(hovered.quote?.percent || 0) >= 0 ? "up" : "down"}
+            className={hovered.quote ? direction(hovered.quote.percent) : ""}
           >
             {hovered.quote ? signed(hovered.quote.percent) + "%" : "No quote"}
           </strong>

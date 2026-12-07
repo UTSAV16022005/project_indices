@@ -16,41 +16,24 @@ export function xyz(
     r * Math.cos(lat * rad) * Math.cos(lng * rad),
   ];
 }
-export const sessionPalette = { open: "#32b88f", accessibleOpen: "#458bd6", other: "#d2dcda" };
-export const oceanColor = "#eff6f2";
-export function color(
-  m: Market | undefined,
-  accessible: boolean,
-  visible: boolean,
-  liveOnly = false,
-) {
-  if (liveOnly) return visible && m?.status === "LIVE"
-    ? (accessible ? sessionPalette.accessibleOpen : sessionPalette.open) : sessionPalette.other;
-  if (!visible || !m) return "#f2f2f2";
-  if (!m.quote) return "#b5c5cf";
-  const p = m.quote.percent;
-  const neutral = [224, 232, 222];
-  const target =
-    p >= 0
-      ? accessible
-        ? [39, 132, 237]
-        : [15, 183, 109]
-      : accessible
-        ? [236, 136, 37]
-        : [224, 70, 75];
-  const t =
-    (0.15 + 0.85 * Math.min(1, Math.abs(p) / 3)) *
-    (m.status === "LIVE" ? 1 : 0.73);
-  return (
-    "#" +
-    neutral
-      .map((v, i) =>
-        Math.round(v + (target[i] - v) * t)
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
+const mapTokens = ["ocean", "land", "no-quote", "flat", "gain", "loss", "open-land", "map-line", "graticule"] as const;
+export type MapColors = Record<(typeof mapTokens)[number], string>;
+export function readMapColors(): MapColors {
+  const style = getComputedStyle(document.documentElement);
+  return Object.fromEntries(mapTokens.map(key => [key, style.getPropertyValue("--" + key).trim()])) as MapColors;
+}
+export function color(m: Market | undefined, visible: boolean, liveOnly: boolean, palette: MapColors) {
+  if (liveOnly) return visible && m?.status === "LIVE" ? palette["open-land"] : palette.land;
+  if (!visible || !m) return palette.land;
+  if (!m.quote) return palette["no-quote"];
+  const change = m.quote.percent;
+  if (!change) return palette.flat;
+  const end = palette[change > 0 ? "gain" : "loss"];
+  const intensity = 0.24 + 0.76 * Math.min(1, Math.abs(change) / 3);
+  return "#" + [1, 3, 5].map(start => {
+    const channel = (hex: string) => parseInt(hex.slice(start, start + 2), 16);
+    return Math.round(channel(palette.flat) + (channel(end) - channel(palette.flat)) * intensity).toString(16).padStart(2, "0");
+  }).join("");
 }
 export function solar(now = new Date()) {
   const utc = (now.getTime() / 86400000) % 1;

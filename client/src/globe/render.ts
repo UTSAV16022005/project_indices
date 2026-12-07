@@ -2,7 +2,7 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   color,
-  oceanColor,
+  readMapColors,
   preferred,
   solar,
   xyz,
@@ -113,13 +113,15 @@ export function renderGlobe(
     palette: { value: palette },
     sun: { value: new T.Vector3() },
     night: { value: 0 },
+    gridColor: { value: new T.Vector3() },
+    borderColor: { value: new T.Vector3() },
   };
   const mat = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
  varying vec3 world;
  void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D ids; uniform sampler2D detailIds; uniform vec4 detailBounds; uniform sampler2D palette; uniform sampler2D strokes; uniform float useStrokeMap; uniform vec3 sun; uniform float night;
+    fragmentShader: `uniform sampler2D ids; uniform sampler2D detailIds; uniform vec4 detailBounds; uniform sampler2D palette; uniform sampler2D strokes; uniform float useStrokeMap; uniform vec3 sun; uniform float night; uniform vec3 gridColor; uniform vec3 borderColor;
  varying vec3 world;
  void main(){vec3 n=normalize(world); vec2 mapUV=vec2(atan(n.x,n.z)/6.28318530718+.5,asin(clamp(n.y,-1.,1.))/3.14159265359+.5);
  float id=floor(texture2D(ids,mapUV).r*255.+.5);
@@ -132,15 +134,15 @@ export function renderGlobe(
  vec2 cells=mapUV*vec2(24.,12.);
  vec2 distanceToLine=abs(fract(cells+.5)-.5)/max(fwidth(cells),vec2(.0001));
  float grid=1.-smoothstep(.15,1.,min(distanceToLine.x,distanceToLine.y));
- if(id<.5) fill=mix(fill,vec3(.42,.60,.56),grid*.32);
+ if(id<.5) fill=mix(fill,gridColor,grid*.85);
  vec3 view=normalize(cameraPosition);
  vec3 right=normalize(vec3(view.z,0.,-view.x)+vec3(.00001,0.,0.));
  vec3 key=normalize(view+.65*cross(view,right)-.55*right);
  float facing=max(dot(n,view),0.);
  float shade=.70+.20*sqrt(facing)+.13*max(dot(n,key),0.);
  float dark=1.-night*.43*(1.-smoothstep(-.20,.20,dot(n,sun)));
- fill=mix(fill,vec3(.075),texture2D(strokes,mapUV).a*useStrokeMap);
- vec3 lit=fill*shade*dark+vec3(.07,.13,.12)*pow(1.-facing,4.)*dark;
+ fill=mix(fill,borderColor,texture2D(strokes,mapUV).a*useStrokeMap);
+ vec3 lit=fill*shade*dark+vec3(.015)*pow(1.-facing,4.)*dark;
  gl_FragColor=vec4(lit,1.);}`,
   });
   const surface = new T.SphereGeometry(100, 180, 90);
@@ -203,10 +205,15 @@ export function renderGlobe(
       const v = parseInt(hex.slice(1), 16);
       target.set([v >> 16, (v >> 8) & 255, v & 255, 255], i * 4);
     };
-    set(0, oceanColor);
+    const tokens = readMapColors();
+    const rgb = (hex: string) => new T.Vector3(...[1,3,5].map(i => parseInt(hex.slice(i, i+2), 16) / 255));
+    uniforms.gridColor.value.copy(rgb(tokens.graticule));
+    uniforms.borderColor.value.copy(rgb(tokens["map-line"]));
+    lineMat.color.set(tokens["map-line"]);
+    set(0, tokens.ocean);
     features.forEach((f, i) => {
       const m = by.get(f.properties.iso);
-      set(i + 1, color(m, s.accessible, !!m && s.visible.has(m.id), s.liveOnly));
+      set(i + 1, color(m, !!m && s.visible.has(m.id), s.liveOnly, tokens));
     });
     blend = performance.now();
     uniforms.night.value = Number(s.night);

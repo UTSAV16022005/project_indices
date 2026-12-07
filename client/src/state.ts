@@ -16,7 +16,7 @@ const stored = (key: string, defaultValue: boolean) => {
     return defaultValue;
   }
 };
-type Pref = "light" | "accessible" | "night" | "follow" | "rotate";
+type Pref = "light" | "accessible" | "night" | "follow" | "rotate" | "ticker";
 type State = {
   markets: Market[];
   demo: boolean;
@@ -35,6 +35,7 @@ type State = {
   night: boolean;
   follow: boolean;
   rotate: boolean;
+  ticker: boolean;
   snapshot: (s: Snapshot) => void;
   select: (id: string | null, fly?: boolean) => void;
   setFilter: (f: Filter) => void;
@@ -70,6 +71,7 @@ export const useStore = create<State>((set, get) => ({
   region: regions.find((r) => r === url.searchParams.get("region")) || null,
   search: url.searchParams.get("q") || "",
   light: stored("light", false),
+  ticker: stored("ticker", false),
   accessible: stored("accessible", false),
   night: stored("night", false),
   follow: stored("follow", false),

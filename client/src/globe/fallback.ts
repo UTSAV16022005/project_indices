@@ -1,7 +1,7 @@
 import { geoGraticule, geoOrthographic, geoPath } from "d3-geo";
 import {
   color,
-  oceanColor,
+  readMapColors,
   preferred,
   solar,
   type Country,
@@ -49,6 +49,7 @@ export function renderFallback(
     flight = null;
     last = performance.now();
   }
+  let palette = readMapColors();
   const touches = new Map<number, [number, number]>();
   let pinch = 0;
   function draw() {
@@ -72,11 +73,11 @@ export function renderFallback(
       .rotate([-lng, -lat]);
     ctx.beginPath();
     path({ type: "Sphere" });
-    ctx.fillStyle = oceanColor;
+    ctx.fillStyle = palette.ocean;
     ctx.fill();
     ctx.beginPath();
     path(graticule);
-    ctx.strokeStyle = "#668e804c";
+    ctx.strokeStyle = palette.graticule;
     ctx.lineWidth = 0.75;
     ctx.stroke();
     const by = preferred(s.markets, s.visible);
@@ -84,10 +85,10 @@ export function renderFallback(
       ctx.beginPath();
       path(f as never);
       const m = by.get(f.properties.iso);
-      ctx.fillStyle = color(m, s.accessible, !!m && s.visible.has(m.id), s.liveOnly);
+      ctx.fillStyle = color(m, !!m && s.visible.has(m.id), s.liveOnly, palette);
       ctx.fill();
       ctx.lineWidth = 0.6;
-      ctx.strokeStyle = "#292c2d";
+      ctx.strokeStyle = palette["map-line"];
       ctx.stroke();
     }
     if (s.night) {
@@ -101,21 +102,6 @@ export function renderFallback(
       ctx.fillStyle = "#11192844";
       ctx.fill();
     }
-    const gradient = ctx.createRadialGradient(
-      w / 2 - r * 0.2,
-      ht / 2 - r * 0.2,
-      r * 0.45,
-      w / 2,
-      ht / 2,
-      r,
-    );
-    gradient.addColorStop(0, "#151e2500");
-    gradient.addColorStop(0.68, "#22423a12");
-    gradient.addColorStop(1, "#17352e4d");
-    ctx.beginPath();
-    path({ type: "Sphere" });
-    ctx.fillStyle = gradient;
-    ctx.fill();
     h.coords(lat, lng);
   }
   const tick = (now: number) => {
@@ -225,6 +211,7 @@ export function renderFallback(
     update: (next) => {
       if (s.selected && !next.selected) idleLocked = false;
       s = next;
+      palette = readMapColors();
       dirty = true;
     },
     focus: (iso) => {

@@ -30,7 +30,7 @@ test("create an account, save a market, sign out and recover the watchlist on si
   await page.goto(login);
   await expect(page.getByRole("link", { name: /Nikkei 225/ })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   const revoked = await page.request.get(server.url + "/api/account/session", { headers: { cookie: cookie.name + "=" + cookie.value } });
   expect((await revoked.json()).user).toBeNull();
   await page.getByLabel("Email address").fill(email);
@@ -40,6 +40,8 @@ test("create an account, save a market, sign out and recover the watchlist on si
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(server.url + "/");
+  await page.getByRole("tab", { name: "Watchlist" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("Nikkei 225");
   await page.getByRole("link", { name: "My account" }).click();
   await page.getByRole("link", { name: /Nikkei 225/ }).click();
   await page.getByRole("button", { name: "Saved to watchlist" }).click();

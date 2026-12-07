@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0d10">
+  <meta name="theme-color" content="#141414">
   <link rel="icon" href="/globe.svg">
   <title>Privacy and data · World Markets Globe</title>
+  <link rel="stylesheet" href="/src/tokens.css">
+  <script type="module" src="/src/pageTheme.ts"></script>
   <style>
-    :root { color-scheme: dark; background: #0b0d10; color: #e7eded; font: 1.05rem/1.65 system-ui,sans-serif }
+    :root { background: var(--bg); color: var(--text); font: 14px/1.65 var(--font) }
     main { max-width: 44rem; margin: auto; padding: 3rem 1.25rem 5rem }
-    h1,h2 { line-height: 1.2 } h2 { margin-top: 2rem } a { color: #80dfc2 }
+    h1,h2 { line-height: 1.2 } h2 { margin-top: 2rem } a { color: var(--secondary) } a:focus-visible { outline: 2px solid var(--accent) }
   </style>
 </head>
 <body>

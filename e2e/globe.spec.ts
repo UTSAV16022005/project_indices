@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { startDemo } from "../server/tests/demo-server";
 
 let server: Awaited<ReturnType<typeof startDemo>>;
-test.beforeAll(async () => { server = await startDemo(); });
+test.beforeAll(async () => { server = await startDemo({ MONGODB_URI: "" }); });
 test.afterAll(async () => { await server?.stop(); });
 
 test("globe, directory selection and a fresh market deep link", async ({ page }, info) => {
@@ -13,14 +13,68 @@ test("globe, directory selection and a fresh market deep link", async ({ page },
   await expect(canvas).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".map-message")).toHaveCount(0, { timeout: 45_000 });
   expect(await canvas.evaluate(node => !!(node as HTMLCanvasElement).getContext("2d"))).toBe(info.project.name === "canvas");
-  await page.getByRole("button", { name: "Show all countries" }).click();
+  await page.getByRole("textbox", { name: "Search markets" }).fill("United States");
   await page.locator(".country-row").filter({ has: page.getByText("United States", { exact: true }) }).click();
   await expect(page.getByRole("heading", { name: "S&P 500", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/[?&]market=usa(?:&|$)/);
   await page.goto(server.url + "/?market=jpn", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Nikkei 225", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nikkei 225", exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveTitle(/Nikkei 225/);
   await page.getByRole("link", { name: "Privacy and data" }).click();
   await expect(page.getByRole("heading", { name: "Privacy and data" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+
+test("market views, display preferences and resizable layout survive navigation", async ({ page }) => {
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("table")).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Search markets" });
+  await search.fill("Tokelau");
+  await expect(panel.getByText("No matching markets")).toBeVisible();
+  await panel.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByLabel("Show untracked").check();
+  await panel.getByRole("button", { name: "Tokelau" }).click();
+  await expect(page).toHaveURL(/country=TKL/);
+  await page.getByRole("tab", { name: "Movers" }).click();
+  const movements = await panel.locator("tbody tr td:last-child").allTextContents();
+  expect(movements.length).toBeGreaterThan(1);
+  const values = movements.map(value => Math.abs(parseFloat(value.replace("−", "-"))));
+  expect(values).toEqual([...values].sort((a,b) => b - a));
+  await page.getByRole("tab", { name: "Movers" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Watchlist" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Show live countries" }).click();
+  await expect(panel.getByRole("button", { name: "Live", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  const split = page.getByRole("separator", { name: "Resize market globe" });
+  const bounds = (await split.boundingBox())!;
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 70, y, { steps: 4 });
+  await page.mouse.up();
+  const splitValue = await split.getAttribute("aria-valuenow");
+  expect(Number(splitValue)).toBeLessThan(58);
+  const timeline = page.getByRole("button", { name: "Session timeline" });
+  const size = page.getByRole("separator", { name: "Resize timeline" });
+  await expect(timeline).toHaveAttribute("aria-expanded", "false");
+  await timeline.click();
+  await size.press("End");
+  await expect(size).toHaveAttribute("aria-valuenow", "50");
+  await timeline.click();
+  await page.getByRole("button", {name: "Light theme"}).click();
+  await page.getByRole("button", {name: "Display settings"}).click();
+  await page.getByRole("button", {name: "Show index ticker"}).click();
+  await page.getByRole("button", {name: "Blue/orange price colours"}).click();
+  await page.keyboard.press("Escape");
+  await page.reload({waitUntil: "domcontentloaded"});
+  await expect(split).toHaveAttribute("aria-valuenow", splitValue!);
+  await expect(timeline).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "accessible");
+  await expect(page.getByLabel("Index ticker tape")).toBeVisible();
+  await page.goto(server.url + "/#timeline", {waitUntil: "domcontentloaded"});
+  await expect(timeline).toHaveAttribute("aria-expanded", "true");
+  await expect(size).toHaveAttribute("aria-valuenow", "50");
 });
