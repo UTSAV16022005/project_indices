@@ -16,11 +16,12 @@ const stored = (key: string, defaultValue: boolean) => {
     return defaultValue;
   }
 };
-type Pref = "light" | "accessible" | "night" | "follow" | "rotate" | "ticker";
+type Pref = "labels" | "light" | "accessible" | "night" | "follow" | "rotate" | "ticker";
 type State = {
   markets: Market[];
   demo: boolean;
   connected: boolean;
+  hasSnapshot: boolean;
   loadFailed: boolean;
   seen: number;
   selected: string | null;
@@ -37,6 +38,7 @@ type State = {
   follow: boolean;
   rotate: boolean;
   ticker: boolean;
+  labels: boolean;
   snapshot: (s: Snapshot) => void;
   select: (id: string | null, fly?: boolean) => void;
   setFilter: (f: Filter) => void;
@@ -60,6 +62,7 @@ export const useStore = create<State>((set, get) => ({
   markets: [],
   demo: false,
   connected: false,
+  hasSnapshot: false,
   loadFailed: false,
   seen: 0,
   selected: initialSelected,
@@ -73,7 +76,8 @@ export const useStore = create<State>((set, get) => ({
   region: regions.find((r) => r === url.searchParams.get("region")) || null,
   search: url.searchParams.get("q") || "",
   light: stored("light", false),
-  ticker: stored("ticker", false),
+  labels: stored("labels", true),
+  ticker: stored("ticker", true),
   accessible: stored("accessible", false),
   night: stored("night", false),
   follow: stored("follow", false),
@@ -81,14 +85,16 @@ export const useStore = create<State>((set, get) => ({
     "rotate",
     !matchMedia("(prefers-reduced-motion: reduce)").matches,
   ),
-  snapshot: (s) => set({ markets: s.markets, demo: s.demo, seen: Date.now() }),
+  snapshot: (s) => set({
+    markets: s.markets, demo: s.demo, seen: Date.now(), hasSnapshot: true, loadFailed: false,
+  }),
   select: (id, fly = true) => {
     param("country", null);
     param("market", id);
     set({
       selected: id,
       untrackedCountry: null,
-      ...(fly ? { focus: id, focusSeq: get().focusSeq + 1 } : {}),
+      ...(!id ? { focus: null, focusSeq: get().focusSeq + 1 } : fly ? { focus: id, focusSeq: get().focusSeq + 1 } : {}),
     });
   },
   selectCountry: (iso) => {
@@ -112,7 +118,7 @@ export const useStore = create<State>((set, get) => ({
   },
   setRegion: (region) => {
     param("region", region);
-    set({ region });
+    set({ region, focus: null, overviewSeq: get().overviewSeq + 1 });
   },
   setSearch: (search) => {
     param("q", search || null);
@@ -145,9 +151,12 @@ export function connect() {
       return r.json();
     })
     .then((s) => {
-      if (active && !useStore.getState().seen) useStore.getState().snapshot(s);
+      // The stream can open and send heartbeats before it delivers any markets.
+      if (active && !useStore.getState().hasSnapshot) useStore.getState().snapshot(s);
     })
-    .catch(() => { if(active) useStore.setState({loadFailed:true}); });
+    .catch(() => {
+      if (active && !useStore.getState().hasSnapshot) useStore.setState({ loadFailed: true });
+    });
   source.addEventListener("snapshot", (e) =>
     useStore.getState().snapshot(JSON.parse(e.data)),
   );

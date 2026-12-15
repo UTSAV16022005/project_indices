@@ -12,7 +12,7 @@ function listing(id: string, lng: number, country = id): Market {
 
 test("live colour uses exchange hours, including when no quote is available", () => {
   const m = listing("a", 0);
-  const palette: MapColors = { ocean:"#333333", land:"#444444", "no-quote":"#555555", flat:"#888888", gain:"#008844", loss:"#aa2222", "open-land":"#bbbbbb", "map-line":"#111111", graticule:"#666666" };
+  const palette: MapColors = { ocean:"#333333", land:"#444444", "no-quote":"#555555", flat:"#888888", "gain-low":"#234638", "gain-mid":"#226144", "gain-strong":"#19744d", "loss-low":"#553139", "loss-mid":"#823843", "loss-strong":"#9e3b4c", gain:"#008844", loss:"#aa2222", "open-land":"#bbbbbb", "map-line":"#111111", graticule:"#666666" };
   assert.equal(color(m, true, true, palette), palette["open-land"]);
   assert.equal(color(m, true, true, {...palette, gain:"#5588bb"}), palette["open-land"]);
   assert.equal(color(m, false, true, palette), palette.land);

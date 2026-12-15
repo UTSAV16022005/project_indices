@@ -174,6 +174,8 @@ export function Calendar() {
           No saved indices match these filters. Add markets from your watchlist.
         </p>
       )}
+      <div className="calendar-layout">
+      <section>
       <div className="month-nav">
         <button aria-label="Previous month" onClick={() => shift(-1)}>
           ‹
@@ -196,16 +198,19 @@ export function Calendar() {
           return (
             <button
               key={date}
+              aria-current={date === DateTime.local().toISODate() ? "date" : undefined}
               aria-label={date + ", " + list.length + " events"}
               aria-pressed={day === date}
               onClick={() => setDay(day === date ? "" : date)}
             >
               <strong>{i + 1}</strong>
-              {list.length > 0 && <small>{list.length} events</small>}
+              {list.length > 0 && <small>{list.length} {list.length === 1 ? "event" : "events"}</small>}
             </button>
           );
         })}
       </div>
+      </section>
+      <section className="agenda">
       <h2>
         {day ? "Events on " + day : "Upcoming events"}{" "}
         {day && <button onClick={() => setDay("")}>Show upcoming</button>}
@@ -223,6 +228,8 @@ export function Calendar() {
           ))}
         </ul>
       )}
+      </section>
+      </div>
       <details className="coverage">
         <summary>
           Calendar coverage · {unknown.length} unverified or incomplete

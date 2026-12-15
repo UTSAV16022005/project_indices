@@ -1,12 +1,20 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { SaveMarket } from "./AccountControls";
+import { SaveMarket } from "./SaveMarket";
 import {usePreferences} from "./preferences";
-import { loadSession, useAccount } from "./account";
-import { Search, X, Clock3, ArrowLeft, Globe2, CalendarDays, ChevronRight, ListFilter } from "lucide-react";
+import { marketUrl } from "./urls";
+import { useLists } from "./watchlists";
+import { MarketChart } from "./MarketChart";
+import { ArrowDown, ArrowUp, ArrowUpDown, Search, Link2, ChartNoAxesCombined, X, Clock3, ArrowLeft, Globe2, CalendarDays, ChevronRight, ListFilter } from "lucide-react";
 import { regions, type Market, type Point } from "../../shared/types";
 import { countries, countryByIso, countryMatches } from "./countries";
 import { useStore, matches, type Filter } from "./state";
 import { direction, signed, number, shortDate, countdown, flagCode, shortName } from "./format";
+
+import { ChangePill, SessionBadge } from "./MarketMarks";
+import { regionStyle } from "./marketVisual";
+import { WeeklyTrend } from "./WeeklyTrend";
+import { useMarketPeriod } from "./MarketPeriod";
+import { Maximize2, Minimize2 } from "lucide-react";
 
 export function Flag({ m }: { m: Market }) {
   return (
@@ -20,12 +28,7 @@ export function Flag({ m }: { m: Market }) {
   );
 }
 export function Badge({ m }: { m: Market }) {
-  return (
-    <span className={"status-badge " + (m.status === "LIVE" ? "live" : "")}>
-      <i />
-      {m.status === "UNKNOWN" ? "Hours unknown" : m.status}
-    </span>
-  );
+  return <SessionBadge status={m.status} />;
 }
 export function Sparkline({ points, change }: { points: Point[]; change: number }) {
   if (points.length < 2) return <div className="chart-empty">Intraday observations pending</div>;
@@ -66,30 +69,29 @@ export function Sparkline({ points, change }: { points: Point[]; change: number 
   );
 }
 function Details({ m, now, title }: { m: Market; now: number; title: string }) {
-  const [points, setPoints] = useState<Point[]>([]),
-    q = m.quote;
+  const q = m.quote;
+  const peers = useStore(s => s.markets).filter(other => other.country === m.country);
+  const [copied, setCopied] = useState(false);
+  const [link, setLink] = useState("");
+  async function share() {
+    const url = location.origin + marketUrl(m.id);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setLink(url);
+    }
+  }
   const close = () => useStore.getState().select(null, false);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     back.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !document.querySelector("dialog[open], .globe-card[data-expanded]")) close();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  useEffect(() => {
-    const abort = new AbortController();
-    setPoints([]);
-    if (!q || q.frequency === "eod") return;
-    fetch("/api/markets/" + m.id + "/intraday", { signal: abort.signal })
-      .then((r) => r.json())
-      .then((v) => {
-        if (!abort.signal.aborted && v.sessionDate === q?.sessionDate) setPoints(v.points);
-      })
-      .catch(() => {});
-    return () => abort.abort();
-  }, [m.id, q?.asOf, q?.sessionDate]);
   const timezone=usePreferences(p=>p.timezone);
   const local = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
@@ -108,7 +110,7 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
           <X size={17} />
         </button>
       </div>
-      <div className="detail-content">
+      <div className="detail-content" tabIndex={0} aria-label="Market details">
         <div className="detail-heading">
           <Flag m={m} />
           <div>
@@ -118,10 +120,20 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
             </p>
           </div>
         </div>
-        <SaveMarket key={m.id} id={m.id} />
+        {peers.length > 1 && <div className="peer-switch segments" role="group" aria-label="Indices in this country">
+          {peers.map(other => <button key={other.id} aria-pressed={m.id === other.id}
+            onClick={() => useStore.getState().select(other.id, false)}>{shortName(other)}</button>)}
+        </div>}
+        <div className="detail-tools">
+          <SaveMarket key={m.id} id={m.id} />
+          <a href={"/compare?compare=" + m.id + (m.id === "usa" ? ",jpn" : ",usa")}><ChartNoAxesCombined size={14}/>Compare</a>
+          <button onClick={share}><Link2 size={14}/>{copied ? "Copied" : "Copy link"}</button>
+        </div>
+        {link && <input className="share-url" aria-label="Market link" readOnly value={link} onFocus={e => e.target.select()}/>}
         <div className="detail-status">
           <Badge m={m} />
           <span>{countdown(m, now)}</span>
+          {q && <span className="quality-label">{m.quality}</span>}
         </div>
         {q ? (
           <>
@@ -131,15 +143,7 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
                 {q ? signed(q.change) + " (" + signed(q.percent) + "%)" : "Quote pending"}
               </span>
             </div>
-            {q.frequency !== "eod" && (
-              <>
-                <div className="chart-meta">
-                  <span>{m.status === "LIVE" ? "Current session" : "Last session"}</span>
-                  <span>{q ? shortDate(q.sessionDate) : "—"}</span>
-                </div>
-                <Sparkline points={points} change={q.percent} />
-              </>
-            )}
+            <MarketChart market={m} quote={q} timeZone={local.resolvedOptions().timeZone}/>
             <dl className="detail-numbers">
               {[
                 ["Open", q?.open],
@@ -202,10 +206,6 @@ function Details({ m, now, title }: { m: Market; now: number; title: string }) {
 }
 type Tab = "Directory" | "Watchlist" | "Movers";
 const tabNames: Tab[] = ["Directory", "Watchlist", "Movers"];
-const magnitude = (m: Market) => (m.quote ? Math.abs(m.quote.percent) : -1);
-function byMove(a: Market, b: Market) {
-  return magnitude(b) - magnitude(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-}
 
 type ListingRow = {
   key: string;
@@ -215,7 +215,10 @@ type ListingRow = {
   group?: Market[];
   nested?: boolean;
 };
+type Order = { key: "name" | "level" | "percent"; ascending: boolean };
+
 function ListingTable({
+  order, onOrder,
   rows,
   onGroup,
   expanded,
@@ -223,6 +226,8 @@ function ListingTable({
   live,
   now,
 }: {
+  order: Order | null;
+  onOrder?: (next: Order | null) => void;
   rows: ListingRow[];
   onGroup: (iso: string) => void;
   expanded: string | null;
@@ -231,67 +236,69 @@ function ListingTable({
   now: number;
 }) {
   const s = useStore();
+  const {metric} = useMarketPeriod();
+  function heading(key: Order["key"], label: string) {
+    const active = order?.key === key;
+    const initial = key === "name";
+    const Icon = !active ? ArrowUpDown : order.ascending ? ArrowUp : ArrowDown;
+    const next = !active ? {key, ascending:initial}
+      : order.ascending === initial ? {key, ascending:!initial} : null;
+    return <th scope="col" className={key === "name" ? "" : "num"}
+      aria-sort={onOrder && active ? order.ascending ? "ascending" : "descending" : undefined}>
+      {onOrder ? <button className="sort-market" aria-label={"Sort by " + label}
+        title={next ? "Sort " + (next.ascending ? "ascending" : "descending") : "Restore largest moves first"}
+        onClick={() => onOrder(next)}>{label}<Icon size={12} aria-hidden="true"/></button> : label}
+    </th>;
+  }
   return (
     <table className={"list-table" + (live ? " live-table" : "")}>
       <colgroup>
         <col className="country-col" />
-        <col />
+        <col className="week-col" />
         <col className="level-col" />
         <col className="change-col" />
       </colgroup>
       <thead>
         <tr>
-          <th scope="col">Country</th>
-          <th scope="col">{live ? "Session closes" : "Index / exchange"}</th>
-          <th scope="col" className="num">
-            {lastClose ? "Last close" : "Last"}
-          </th>
-          <th scope="col" className="num" title="Percentage change from previous close">
-            Change %
-          </th>
+          {heading("name", "Market")}
+          <th scope="col" className="week-col num" title="Last week of daily closes">1W trend</th>
+          {heading("level", lastClose ? "Last close" : "Last")}
+          {heading("percent", metric.period === "Day" ? "Day %" : metric.period + " %")}
         </tr>
       </thead>
       <tbody>
         {rows.map(({ key, name, flag, market: m, group, nested }) => {
           const open = () => (group ? onGroup(key) : m ? s.select(m.id) : s.selectCountry(key));
           const quote = m?.quote;
+          const value = m && metric.returns.get(m.id);
+          const spark = m && <WeeklyTrend id={m.id}/>;
           return (
-            <tr key={key} className={"country-row" + (nested ? " nested" : "")} onClick={open}>
+            <tr key={key} style={regionStyle(m)} data-selected={group && expanded === key || undefined} className={"country-row" + (nested ? " nested" : "")} onClick={open}>
               <th scope="row">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     open();
                   }}
-                  aria-label={nested && m ? name + ", " + m.indexName : undefined}
+                  aria-label={nested && m ? name + ", " + m.indexName : name}
                   aria-expanded={group ? expanded === key : undefined}
-                  title={name}
+                  title={m ? name + " · " + m.indexName + " · " + m.exchange : name}
                 >
                   {flag && <img className="row-flag" alt="" src={"/flags/" + flag + ".svg"} />}
-                  <span className={nested && m ? "wide-name" : undefined}>{name}</span>
+                  <span className={nested && m ? "wide-name" : "row-title"}><span>{name}</span>
+                    {!nested && <small className="mobile-index">{m ? live ? countdown(m, now) : shortName(m) + (group ? " +" + (group.length - 1) : "") : "Untracked"}</small>}
+                  </span>
                   {nested && m && <span className="compact-name">{shortName(m)}</span>}
                   {group && <ChevronRight size={12} className={expanded === key ? "turned" : ""} />}
                 </button>
               </th>
-              <td
-                title={
-                  m
-                    ? m.indexName +
-                      " · " +
-                      m.exchange +
-                      (group ? " · " + group.length + " listings" : "")
-                    : undefined
-                }
-              >
-                {m
-                  ? live
-                    ? countdown(m, now).replace("Closes in ", "In ")
-                    : shortName(m) + (group ? " (+" + (group.length - 1) + ")" : "")
-                  : "Untracked"}
-              </td>
-              <td className="num">{number(quote?.level)}</td>
-              <td className={"num " + (quote ? direction(quote.percent) : "")}>
-                {quote ? signed(quote.percent) + "%" : "—"}
+              <td className="week-col num">{m && <WeeklyTrend id={m.id} fallback={<span title="Weekly history unavailable">—</span>}/>}</td>
+              <td className="num" title={quote ? [m?.quality, quote.source, quote.sessionDate].join(" · ") : "No reported price"}>
+                {m?.quality === "Stale" && <Clock3 size={11} className="stale-clock" aria-label="Stale price"/>}
+                {number(quote?.level)}{spark && <span className="compact-week">{spark}</span>}</td>
+              <td className={"num day-change " + (value != null ? direction(value) : "")}
+                title={value != null ? metric.period + " return" : m?.quality === "Stale" ? "Quote is stale" : quote ? "Historical baseline unavailable" : "No quote"}>
+                {value != null ? <ChangePill value={value} /> : m?.quality === "Stale" ? <small>Stale</small> : "—"}
               </td>
             </tr>
           );
@@ -302,19 +309,46 @@ function ListingTable({
 }
 
 export function Directory({ now, lastClose }: { now: number; lastClose: boolean }) {
-  const s = useStore(),
-    session = useAccount((a) => a.session);
+  const s = useStore();
+  const [large, enlarge] = useState(false);
+  useEffect(() => {
+    if (s.selected || s.untrackedCountry) enlarge(false);
+  }, [s.selected, s.untrackedCountry]);
+  useEffect(() => {
+    if (!large) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) enlarge(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [large]);
+  const {metric} = useMarketPeriod();
+  const {magnitude, byMove} = useMemo(() => {
+    function magnitude(m: Market) {
+      const v = metric.returns.get(m.id);
+      return v != null ? Math.abs(v) : m.quote ? -1 : -2;
+    }
+    function byMove(a: Market, b: Market) {
+      return magnitude(b) - magnitude(a) || a.name.localeCompare(b.name);
+    }
+    return {magnitude, byMove};
+  }, [metric]);
   const [tab, setTab] = useState<Tab>("Directory"),
     [untracked, setUntracked] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [order, sort] = useState<Order | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(Boolean(s.region || s.filter !== "All"));
   const filterCount = Number(Boolean(s.region)) + Number(s.filter !== "All") + Number(untracked);
-  const [sessionError, setSessionError] = useState(false);
+  const lists = useLists();
+  const [listId, setListId] = useState("default");
+  const list = lists.find(l => l.id === listId) ?? lists[0];
   const selected = s.markets.find((m) =>
     s.selected ? m.id === s.selected : m.country === s.untrackedCountry,
   );
   const details = Boolean(selected || s.untrackedCountry);
   const tabs = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  useEffect(() => { results.current?.scrollTo(0, 0); }, [s.search, s.region, s.filter, order, listId, tab, metric.period]);
   useEffect(
     () =>
       useStore.subscribe((next, prev) => {
@@ -325,16 +359,6 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
       }),
     [],
   );
-  useEffect(() => {
-    if (tab !== "Watchlist" || session) return;
-    let active = true;
-    loadSession().catch(() => {
-      if (active) setSessionError(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [tab, session]);
   const changeTab = (next: Tab) => {
     setTab(next);
     if (details) s.select(null, false);
@@ -360,14 +384,23 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
       .sort((a, b) => {
         const left = groups.get(a.iso)?.[0],
           right = groups.get(b.iso)?.[0];
+        const trackedFirst = Number(Boolean(right)) - Number(Boolean(left));
+        if (trackedFirst) return trackedFirst;
+        if (order) {
+          const sign = order.ascending ? 1 : -1;
+          if (order.key === "name") return sign * a.name.localeCompare(b.name);
+          const x = order.key === "percent" && left ? metric.returns.get(left.id) : left?.quote?.level;
+          const y = order.key === "percent" && right ? metric.returns.get(right.id) : right?.quote?.level;
+          if (x == null || y == null) return Number(x == null) - Number(y == null) || a.name.localeCompare(b.name);
+          return sign * (x - y) || a.name.localeCompare(b.name);
+        }
         return (
-          Number(Boolean(right)) - Number(Boolean(left)) ||
           (left && right ? magnitude(right) - magnitude(left) : 0) ||
           a.name.localeCompare(b.name)
         );
       });
     return { groups, places };
-  }, [s.markets, s.search, s.region, s.filter, untracked]);
+  }, [s.markets, s.search, s.region, s.filter, untracked, order, metric, byMove, magnitude]);
   const marketRow = (m: Market): ListingRow => ({
     key: m.id,
     name: countryByIso.get(m.country)?.name ?? m.name,
@@ -389,11 +422,10 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
         rows.push(...group.map((m) => ({ ...marketRow(m), nested: true })));
     }
   } else {
-    const list =
-      tab === "Watchlist"
-        ? s.markets.filter((m) => session?.user?.saved.includes(m.id))
-        : s.markets.filter((m) => m.quote && m.quote.percent !== 0);
-    rows.push(...list.sort(byMove).map(marketRow));
+    const listings = tab === "Watchlist"
+      ? list.markets.flatMap(id => s.markets.filter(m => m.id === id))
+      : s.markets.filter(m => magnitude(m) > 0).sort(byMove);
+    rows.push(...listings.map(marketRow));
   }
   const openGroup = (iso: string) => {
     setExpanded(expanded === iso ? null : iso);
@@ -408,9 +440,15 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
   return (
     <section
       className={"directory" + (details ? " has-detail" : "")}
+      data-large={large || undefined}
       id="market-directory"
       aria-label="Markets panel"
     >
+      {!details && <button className="expand-directory icon" onClick={() => enlarge(!large)}
+        aria-expanded={large} aria-label={large ? "Restore map" : "Expand market list"}
+        title={large ? "Restore map" : "Expand market list"}>
+        {large ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
+      </button>}
       <div className="panel-tabs" role="tablist" aria-label="Market views" ref={tabs}>
         {tabNames.map((name, i) => (
           <button
@@ -463,7 +501,7 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
                     <Search size={15} />
                     <input
                       aria-label="Search markets"
-                      placeholder="Search country, index or exchange"
+                      placeholder="Country or index"
                       value={s.search}
                       onChange={(e) => s.setSearch(e.target.value)}
                     />
@@ -506,14 +544,25 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
                 </div>
               </div>
             )}
+            {tab === "Watchlist" && <div className="list-select">
+              <select aria-label="Watchlist" value={list.id} onChange={e => setListId(e.target.value)}>
+                {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+              <a href="/watchlist">Manage lists</a>
+            </div>}
             {tab === "Movers" && (
               <p className="panel-note">
-                Largest absolute {lastClose ? "last-close" : "reported"} changes first
+                Largest {metric.period === "Day" ? lastClose ? "last-close" : "daily" : metric.period} moves first · Stale prices excluded
               </p>
             )}
-            <div className="directory-list" tabIndex={0} aria-label={tab + " results"}>
+            <div className="directory-list" ref={results} tabIndex={0} aria-label={tab + " results"}>
               {rows.length > 0 ? (
                 <ListingTable
+                  order={order}
+                  onOrder={tab === "Directory" ? next => {
+                    sort(next);
+                    document.querySelector(".directory-list")?.scrollTo({top:0});
+                  } : undefined}
                   rows={rows}
                   expanded={expanded}
                   onGroup={openGroup}
@@ -525,37 +574,9 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
                 <div className="empty">
                   {tab === "Watchlist" ? (
                     <>
-                      <h3>
-                        {session?.user?.saved.length
-                          ? "Saved market data unavailable"
-                          : session?.user
-                            ? "Your watchlist is empty"
-                            : "Personal watchlist"}
-                      </h3>
-                      <p>
-                        {session?.user?.saved.length
-                          ? "The current market snapshot contains no matching saved listings."
-                          : session?.user
-                            ? "Open a market and choose Save to watchlist."
-                            : session?.enabled
-                              ? "Sign in to see your saved markets."
-                              : session
-                                ? "Accounts are unavailable on this server."
-                                : sessionError
-                                  ? "The account service could not be reached."
-                                  : "Checking your session…"}
-                      </p>
-                      {session?.enabled && !session.user && <a href="/login/">Sign in</a>}
-                      {sessionError && !session && (
-                        <button
-                          onClick={() => {
-                            setSessionError(false);
-                            void loadSession().catch(() => setSessionError(true));
-                          }}
-                        >
-                          Retry
-                        </button>
-                      )}
+                      <h3>{list.markets.length ? "Loading saved markets…" : "Your watchlist is empty"}</h3>
+                      <p>{list.markets.length ? "Waiting for matching market data." : "Choose an index in the directory and select Save to watchlist."}</p>
+                      <button onClick={() => changeTab("Directory")}>Browse markets</button>
                     </>
                   ) : (
                     <>
@@ -577,6 +598,7 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
                               ? "The next scheduled session is shown below."
                               : "Change the filters or include untracked countries to widen the search."}
                       </p>
+                      {!s.markets.length && (s.loadFailed ? <a href="/status">View data status</a> : !s.hasSnapshot && <div className="skeleton" aria-hidden="true"><i/><i/><i/></div>)}
                       {next && (
                         <button onClick={() => s.select(next.id)}>
                           {next.exchange} · {countdown(next, now)}
@@ -598,7 +620,7 @@ export function Directory({ now, lastClose }: { now: number; lastClose: boolean 
               </span>
               <span>
                 {tab === "Directory"
-                  ? "Largest moves first"
+                  ? <button onClick={() => {setFiltersOpen(true); setUntracked(!untracked); if (!untracked) s.showCountries("All");}}>{untracked ? "Tracked only" : "All countries & areas"}</button>
                   : lastClose
                     ? "Last close"
                     : "Latest quote"}

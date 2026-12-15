@@ -24,7 +24,7 @@ test("closed sessions use the latest quoted close and earliest known future open
     [market("CLOSED", -1), next, market("CLOSED"), market("UNKNOWN")],
     now,
   );
-  assert.deepEqual(summary, { live: 0, lastClose: true, next, breadth: 50 });
+  assert.deepEqual(summary, { live: 0, lastClose: true, next, breadth: 50, downShare: 50 });
 });
 
 test("open-session breadth excludes older quotes, missing prices and closed sessions", () => {
@@ -32,7 +32,14 @@ test("open-session breadth excludes older quotes, missing prices and closed sess
     [market("LIVE", -1), market("LIVE", 1, "2026-12-04"), market("LIVE"), market("CLOSED", 1)],
     now,
   );
-  assert.deepEqual(summary, { live: 3, lastClose: false, next: undefined, breadth: 0 });
+  assert.deepEqual(summary, { live: 3, lastClose: false, next: undefined, breadth: 0, downShare: 100 });
   assert.equal(marketSummary([market("LIVE")], now).breadth, null);
   assert.equal(marketSummary([market("UNKNOWN")], now).lastClose, false);
+});
+
+test("flat prices are neutral and stale quotes do not distort breadth", () => {
+  const stale: Market = { ...market("CLOSED", -1), quality: "Stale" };
+  const result = marketSummary([market("CLOSED", 1), market("CLOSED", 0), stale], now);
+  assert.equal(result.breadth, 50);
+  assert.equal(result.downShare, 0);
 });

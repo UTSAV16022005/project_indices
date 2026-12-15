@@ -1,10 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { regions, type Market } from "../../shared/types";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Download, Search, SlidersHorizontal } from "lucide-react";
+import type { Market } from "../../shared/types";
 import { Page, useResource, download, type Returns } from "./Page";
 import { marketMatches } from "./countries";
-import { direction, signed, number } from "./format";
-import { marketUrl } from "./account";
+import { number } from "./format";
+import { marketUrl } from "./urls";
 import { useStore } from "./state";
+import { SessionBadge, ChangePill } from "./MarketMarks";
+import { Flag } from "./Directory";
+import { displayRegion, regionTokens, sessionLabels } from "./marketVisual";
+import { diagramData, periods } from "./screenerData";
+import { ScreenerPanel } from "./ScreenerPanel";
+
+const views = [
+  ["sankey", "Sankey"],
+  ["alluvial", "Alluvial"],
+  ["convergence", "Convergence"],
+  ["flow", "Flow"],
+  ["table", "Table"],
+] as const;
 
 const columns = [
   "Country",
@@ -19,12 +33,29 @@ const columns = [
   "Next open",
 ] as const;
 type Column = (typeof columns)[number];
+function columnClass(column: Column) {
+  return column === "Country" || column === "Index" || column === "Status" ? undefined : "num";
+}
+
+const compactScreen = matchMedia("(max-width: 767px)");
+function onScreenResize(callback: () => void) {
+  compactScreen.addEventListener("change", callback);
+  return () => compactScreen.removeEventListener("change", callback);
+}
+
 export function Screener({ now }: { now: number }) {
   const markets = useStore((s) => s.markets),
     history = useResource<Returns>("/api/returns", 60000);
   const [params, setParams] = useState(
     () => new URLSearchParams(location.search),
   );
+  const compact = useSyncExternalStore(onScreenResize, () => compactScreen.matches);
+  const [filtersOpen, toggleFilters] = useState(false);
+  const get = (k: string) => params.get(k) || "";
+  const mode = views.find(([id]) => id === get("view"))?.[0] ??
+    (get("columns") || get("sort") ? "table" : "sankey");
+  const period = mode === "sankey" || mode === "convergence"
+    ? periods.find(p => p === get("period")) || "Day" : "Day";
   const body = useRef<HTMLDivElement>(null),
     [offset, scroll] = useState(0),
     [height, resize] = useState(480);
@@ -34,10 +65,10 @@ export function Screener({ now }: { now: number }) {
     const ro = new ResizeObserver(() => resize(el.clientHeight));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [markets.length]);
-  const get = (k: string) => params.get(k) || "";
+  }, [markets.length, mode]);
   function update(values: Record<string, string>) {
     const next = new URLSearchParams(params);
+    next.delete("focus");
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
@@ -47,10 +78,14 @@ export function Screener({ now }: { now: number }) {
     window.history.replaceState(null, "", url);
     setParams(next);
     if (body.current) body.current.scrollTop = 0;
+    scroll(0);
   }
-  const visible = columns.filter(
+  const requested = columns.filter(
     (c) => !get("columns") || get("columns").split(",").includes(c),
   );
+  const visible = requested.length ? requested : columns;
+  const mobileOrder: readonly Column[] = ["Country", "Last", "Chg%", "Index", "Status", "1W", "1M", "YTD", "Local time", "Next open"];
+  const displayColumns = compact ? mobileOrder.filter(c => visible.includes(c)) : visible;
   const sort = columns.find((c) => c === get("sort")) || "Country",
     desc = get("order") === "desc";
   const clocks = new Map<string, string>();
@@ -89,7 +124,8 @@ export function Screener({ now }: { now: number }) {
     .filter(
       (m) =>
         marketMatches(m, get("q")) &&
-        (!get("region") || m.region === get("region")) &&
+        (get("quoted") !== "1" || !!m.quote) &&
+        (!get("region") || displayRegion(m) === get("region")) &&
         (!get("status") || m.status === get("status")) &&
         (!get("threshold") ||
           (m.quote && Math.abs(m.quote.percent) >= Number(get("threshold")))),
@@ -107,26 +143,30 @@ export function Screener({ now }: { now: number }) {
     });
   const start = Math.min(rows.length, Math.max(0, Math.floor(offset / 32) - 4)),
     end = Math.min(rows.length, start + Math.ceil(height / 32) + 9);
+  const data = mode === "table" || !rows.length ? null : diagramData(mode, rows, period, history.data);
+  const selected = data?.choices.find(g => g.key === get("focus") && g.rows.length);
+  const output = selected?.rows || (data?.mode === "convergence" && data.valid.length ? data.valid : rows);
+  const filterCount = ["region", "status", "threshold", "quoted"].filter(get).length;
   function csv() {
     const escape = (v: unknown) =>
       '"' + String(v ?? "").replace(/"/g, '""') + '"';
     download(
       "market-screener.csv",
       "text/csv;charset=utf-8",
-      [visible, ...rows.map((m) => visible.map((c) => value(m, c)))]
+      [visible, ...output.map((m) => visible.map((c) => value(m, c)))]
         .map((row) => row.map(escape).join(","))
         .join("\r\n"),
     );
   }
-  return (
-    <Page subtitle="Filter tracked indices and compare prices, returns and trading sessions.">
-      <div className="controls">
-        <label>
-          Search
+  const controls = (
+      <div className="controls screen-filters" data-expanded={filtersOpen}>
+        <label className="screen-search">
+          <span className={compact ? "sr-only" : ""}>Search</span>
+          <Search size={16} aria-hidden/>
           <input
             value={get("q")}
             onChange={(e) => update({ q: e.target.value })}
-            placeholder="Country, index or symbol"
+            placeholder={compact ? "Search markets" : "Country, index or symbol"}
           />
         </label>
         <label>
@@ -136,7 +176,7 @@ export function Screener({ now }: { now: number }) {
             onChange={(e) => update({ region: e.target.value })}
           >
             <option value="">All regions</option>
-            {regions.map((r) => (
+            {Object.keys(regionTokens).map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
@@ -157,21 +197,22 @@ export function Screener({ now }: { now: number }) {
             ]
               .sort()
               .map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>{sessionLabels[v as Market["status"]] || v}</option>
               ))}
           </select>
         </label>
-        <label>
-          Min |change| %
+        <label className="screen-threshold" title="Includes rises and falls of at least this percentage today">
+          Min daily move (%)
           <input
             type="number"
+            placeholder="Either direction"
             min="0"
             step="0.1"
             value={get("threshold")}
             onChange={(e) => update({ threshold: e.target.value })}
           />
         </label>
-        <details className="column-picker">
+        {mode === "table" && <details className="column-picker">
           <summary>Columns</summary>
           <div>
             {columns.map((c) => (
@@ -194,27 +235,54 @@ export function Screener({ now }: { now: number }) {
               </label>
             ))}
           </div>
-        </details>
-        <button onClick={csv}>Export CSV</button>
+        </details>}
+        <label>
+          <input type="checkbox" checked={get("quoted") === "1"}
+            onChange={e => update({ quoted: e.target.checked ? "1" : "" })}/>
+          Quotes only
+        </label>
+        {compact && <button className="filter-disclosure" aria-expanded={filtersOpen} onClick={() => toggleFilters(!filtersOpen)}>
+          <SlidersHorizontal size={14} aria-hidden/>Filters{filterCount > 0 && " (" + filterCount + ")"}
+        </button>}
+        <button className="screen-export" aria-label="Export CSV" onClick={csv} title={"Export " + output.length + " matching markets"} disabled={!output.length}>
+          <Download size={15} aria-hidden/> {compact ? "CSV" : "Export CSV"}
+        </button>
       </div>
+  );
+  return (
+    <Page
+      subtitle="Explore market moves by region, return and trading session."
+      headingActions={<div className="screen-views" role="group" aria-label="Screener view">
+        {views.map(([id, label]) => <button key={id} aria-pressed={id === mode}
+          onClick={() => { if (mode !== id) update({view:id}); }}>
+          {label}
+        </button>)}
+      </div>}
+      controls={controls}
+    >
+      {data && <ScreenerPanel data={data} key={[mode,period,get("q"),get("region"),get("status"),get("threshold"),get("quoted")].join("|")}
+        period={period} selected={selected} rows={rows} history={history} update={update}/>}
+      {mode === "table" && <>
       <p className="note">
-        {rows.length} indices ·{" "}
+        {rows.length} {rows.length === 1 ? "market" : "markets"} ·{" "}
         {history.error
           ? "Historical returns could not be loaded."
           : "A dash means a quote, historical baseline or schedule is unavailable."}{" "}
-        Next open in UTC.
+        {compact ? "Scroll across for more columns." : "Next open in UTC."}
       </p>
       <div
         className="screen-scroll"
         ref={body}
         onScroll={(e) => scroll(e.currentTarget.scrollTop)}
       >
-        <table className="market-table">
+        <table className="market-table" data-first={displayColumns[0]}>
           <thead>
             <tr>
-              {visible.map((c) => (
+              {displayColumns.map((c) => (
                 <th
                   key={c}
+                  className={columnClass(c)}
+                  data-column={c}
                   aria-sort={
                     sort === c ? (desc ? "descending" : "ascending") : "none"
                   }
@@ -242,26 +310,23 @@ export function Screener({ now }: { now: number }) {
             )}
             {rows.slice(start, end).map((m) => (
               <tr key={m.id}>
-                {visible.map((c) => {
+                {displayColumns.map((c) => {
                   const v = value(m, c);
                   return (
                     <td
+                      data-column={c}
                       key={c}
-                      className={
-                        typeof v === "number"
-                          ? "num " + (c === "Last" ? "" : direction(v))
-                          : ""
-                      }
+                      className={columnClass(c)}
                     >
                       {c === "Index" || c === "Country" ? (
-                        <a href={marketUrl(m.id)}>{v}</a>
-                      ) : v == null ? (
+                        <a href={marketUrl(m.id)}>{c === "Country" && <Flag m={m} />} {v}</a>
+                      ) : c === "Status" ? <SessionBadge status={m.status}/> : v == null ? (
                         "—"
                       ) : typeof v === "number" ? (
                         c === "Last" ? (
-                          number(v)
+                          <>{m.quality === "Stale" && <span className="stale-note">Stale </span>}{number(v)}</>
                         ) : (
-                          signed(v) + "%"
+                          <ChangePill value={v} />
                         )
                       ) : c === "Next open" ? (
                         v.slice(0, 16).replace("T", " ")
@@ -284,10 +349,11 @@ export function Screener({ now }: { now: number }) {
           </tbody>
         </table>
       </div>
+      </>}
       {!rows.length && (
-        <p>
-          No indices match these filters. Clear the search or lower the change
-          threshold.
+        <p className="diagram-state" role="status">
+          No markets match these filters. Clear the search or lower the change
+          threshold.{" "}<button onClick={() => update({q: "", region: "", status: "", threshold: "", quoted: ""})}>Clear filters</button>
         </p>
       )}
     </Page>

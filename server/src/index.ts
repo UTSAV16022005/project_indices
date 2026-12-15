@@ -1,6 +1,6 @@
 import { demo, root } from "./env.js";
-import { accounts, closeAccounts } from "./accounts.js";
 import express from "express";
+import { majorIndices, type TickerTrends } from "../../shared/ticker.js";
 import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
@@ -17,7 +17,7 @@ import type {
 } from "../../shared/types.js";
 import { markets } from "./markets.config.js";
 import { expectedSession, hours } from "./hours.js";
-import { cache, history, persist, seed, closeDb, periodReturns, dailyBars } from "./storage.js";
+import { cache, history, persist, seed, closeDb, periodReturns, dailyBars, weeklyCloses } from "./storage.js";
 import {
   batchQuotes,
   providersFor,
@@ -104,9 +104,10 @@ function broadcast(name: string, data: unknown) {
   for (const c of clients) writeEvent(c, frame);
 }
 const hashes = new Map<string, string>();
-function pushChanges() {
+function pushChanges(updated: MarketConfig[] = markets) {
+  if (!clients.size) return;
   const changes = [];
-  for (const cfg of markets) {
+  for (const cfg of updated) {
     const m = market(cfg);
     const fields = {
       id: m.id,
@@ -126,7 +127,7 @@ function pushChanges() {
   }
   if (changes.length) broadcast("changes", { markets: changes });
 }
-async function read(m: MarketConfig, batched: Observation | undefined) {
+async function read(m: MarketConfig, batched: Observation | undefined): Promise<Observation> {
   if (demo) return demoQuote(m);
   const prev = cache.get(m.id);
   const now = DateTime.utc(),
@@ -136,7 +137,7 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
     batched &&
     !outdated(m, batched.quote, now, live) &&
     prev?.sessionDate === batched.quote.sessionDate &&
-    history(m.id, prev.sessionDate).length > 1 &&
+    history(m.id, prev.sessionDate).length > 1 && checked.has(m.id) &&
     !m.restrictToSessions
   )
     return batched;
@@ -153,7 +154,9 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
         Date.parse(candidate.quote.asOf) >= Date.parse(newest.quote.asOf)
       )
         newest = candidate;
-      if (!outdated(m, newest.quote, now, live)) return newest;
+      if (!outdated(m, newest.quote, now, live)) {
+        return newest === batched && obs.closes ? { ...newest, closes: obs.closes } : newest;
+      }
     } catch (error) {
       providerFailure(provider.name, m.id, error);
     }
@@ -191,6 +194,7 @@ async function poll() {
               prior.asOf !== obs.quote.asOf ||
               prior.level !== obs.quote.level ||
               prior.previousClose !== obs.quote.previousClose ||
+              obs.closes?.length ||
               obs.points.length > 1
             )
               persist(m.id, obs);
@@ -222,7 +226,7 @@ async function poll() {
           }
         }),
       );
-      if (!stopping) pushChanges();
+      if (!stopping) pushChanges(batch.slice(i, i + 4));
     }
     log.info({ event: "poll", markets: batch.length, failed, demo });
   } finally {
@@ -274,8 +278,28 @@ app.use(
     legacyHeaders: false,
   }),
 );
-app.use("/api/account", accounts);
+
 app.get("/api/markets", (_, res) => res.json(snapshot()));
+// Share a compact sample of existing session observations across all visitors.
+// No extra provider requests, and no interpolated prices for markets without bars.
+let ribbon: { at: number; trends: TickerTrends } | undefined;
+app.get("/api/ticker-trends", (_, res) => {
+  if (!ribbon || Date.now() - ribbon.at >= 30000) {
+    const trends: TickerTrends = {};
+    for (const id of majorIndices) {
+      const quote = cache.get(id);
+      if (!quote || quote.frequency === "eod") continue;
+      const points = history(id, quote.sessionDate);
+      const n = Math.min(56, points.length);
+      if (n < 2) continue;
+      const levels = Array.from({length:n}, (_, i) => points[Math.round(i*(points.length-1)/(n-1))].v);
+      trends[id] = { sessionDate: quote.sessionDate, levels };
+    }
+    ribbon = { at: Date.now(), trends };
+  }
+  res.set("Cache-Control", "public, max-age=30").json(ribbon.trends);
+});
+app.get("/api/weekly-closes", (_, res) => res.set("Cache-Control", "public, max-age=60").json(weeklyCloses()));
 app.get("/api/returns", (_, res) => res.json(periodReturns()));
 app.get("/api/markets/:id/history", (req,res)=>{
   const m=markets.find(m=>m.id===req.params.id);
@@ -362,6 +386,10 @@ app.get("/api/events", (req, res) => {
 app.use("/api", (_, res) =>
   res.status(404).json({ error: "Unknown API endpoint" }),
 );
+app.get("/login", (req, res) => {
+  const market = req.query.market;
+  res.redirect(302, typeof market === "string" && /^[a-z0-9_-]{1,80}$/i.test(market) ? "/?market=" + market : "/");
+});
 const dist = resolve(root, "client/dist");
 if (existsSync(dist)) {
   app.use("/assets", express.static(resolve(dist, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
@@ -395,8 +423,7 @@ function stop() {
   clearInterval(pollTimer);
   clearInterval(heartbeat);
   for (const c of clients) c.end();
-  server.close(async () => {
-    await closeAccounts();
+  server.close(() => {
     closeDb();
     process.exit(0);
   });

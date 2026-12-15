@@ -1,13 +1,15 @@
 import { pageTitle, path } from "./Navigation";
 import { Heatmap } from "./Heatmap";
 import { Screener } from "./Screener";
-import { Compare } from "./Compare";
+import { lazy, Suspense } from "react";
 import { Calendar } from "./Calendar";
 import { Hours } from "./Hours";
 import { DataStatus } from "./DataStatus";
 import { SettingsPage } from "./SettingsPage";
 import { Watchlist } from "./Watchlist";
 import "./tables.css";
+
+const Compare = lazy(() => import("./Compare").then(m => ({default: m.Compare})));
 
 export function DataPages({ now }: { now: number }) {
   switch (path) {
@@ -22,7 +24,7 @@ export function DataPages({ now }: { now: number }) {
     case "/calendar":
       return <Calendar />;
     case "/compare":
-      return <Compare />;
+      return <Suspense fallback={<main className="data-page" role="status">Loading comparison tools…</main>}><Compare /></Suspense>;
     case "/heatmap":
       return <Heatmap />;
     case "/screener":

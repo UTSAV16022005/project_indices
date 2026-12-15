@@ -13,7 +13,7 @@ import {
   type GlobeController,
 } from "./geo";
 import { countryAtlas, countryLocator } from "./countries";
-import { countryView, globeRadius, limitZoom, minZoom, maxZoom, overview, worldView, viewFlight, type View } from "./framing";
+import { allowPageScroll, countryView, globeRadius, limitZoom, minZoom, maxZoom, overview, worldView, viewFlight, type View } from "./framing";
 
 export function renderGlobe(
   host: HTMLDivElement,
@@ -26,7 +26,7 @@ export function renderGlobe(
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.3), 2));
   host.append(renderer.domElement);
   renderer.domElement.setAttribute(
     "aria-label",
@@ -104,15 +104,27 @@ export function renderGlobe(
     origin = colors.slice();
   const palette = new T.DataTexture(colors, 256, 1, T.RGBAFormat);
   palette.needsUpdate = true;
+  // Natural Earth 1:50m relief is luminance data only. The country ID and
+  // quote scale remain authoritative, including when the texture is unavailable.
+  let reliefReady = false;
+  const relief = new T.TextureLoader().load("/maps/relief.webp", () => {
+    reliefReady = true;
+    dirty = true;
+  });
   const uniforms = {
+    reliefMap: { value: relief },
+    reliefMix: { value: 0 },
     ids: { value: idMap },
     detailIds: { value: detailMap },
     detailBounds: { value: new T.Vector4() },
     strokes: { value: strokes },
     useStrokeMap: { value: 1 },
+    activeId: { value: -1 },
+    highlight: { value: new T.Vector3() },
     palette: { value: palette },
     sun: { value: new T.Vector3() },
     night: { value: 0 },
+    rimColor: { value: new T.Vector3() },
     gridColor: { value: new T.Vector3() },
     borderColor: { value: new T.Vector3() },
   };
@@ -121,28 +133,47 @@ export function renderGlobe(
     vertexShader: `
  varying vec3 world;
  void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D ids; uniform sampler2D detailIds; uniform vec4 detailBounds; uniform sampler2D palette; uniform sampler2D strokes; uniform float useStrokeMap; uniform vec3 sun; uniform float night; uniform vec3 gridColor; uniform vec3 borderColor;
+    fragmentShader: `uniform sampler2D reliefMap; uniform float reliefMix; uniform sampler2D ids; uniform sampler2D detailIds; uniform vec4 detailBounds; uniform sampler2D palette; uniform sampler2D strokes; uniform float useStrokeMap; uniform vec3 sun; uniform float night; uniform vec3 gridColor; uniform vec3 rimColor; uniform vec3 borderColor; uniform float activeId; uniform vec3 highlight;
  varying vec3 world;
- void main(){vec3 n=normalize(world); vec2 mapUV=vec2(atan(n.x,n.z)/6.28318530718+.5,asin(clamp(n.y,-1.,1.))/3.14159265359+.5);
+ float countryAt(vec2 mapUV){
  float id=floor(texture2D(ids,mapUV).r*255.+.5);
  if(detailBounds.z>0.){
    vec2 ll=mapUV*vec2(360.,180.)-vec2(180.,90.);
    vec2 tile=vec2(mod(ll.x-detailBounds.x+360.,360.),ll.y-detailBounds.y)/detailBounds.zw;
    if(all(greaterThanEqual(tile,vec2(0.))) && all(lessThan(tile,vec2(1.)))) id=floor(texture2D(detailIds,tile).r*255.+.5);
  }
+ return id;
+ }
+ void main(){vec3 n=normalize(world); vec2 mapUV=vec2(atan(n.x,n.z)/6.28318530718+.5,asin(clamp(n.y,-1.,1.))/3.14159265359+.5);
+ float id=countryAt(mapUV);
  vec3 fill=texture2D(palette,vec2((id+.5)/256.,.5)).rgb;
  vec2 cells=mapUV*vec2(24.,12.);
  vec2 distanceToLine=abs(fract(cells+.5)-.5)/max(fwidth(cells),vec2(.0001));
  float grid=1.-smoothstep(.15,1.,min(distanceToLine.x,distanceToLine.y));
- if(id<.5) fill=mix(fill,gridColor,grid*.85);
+ if(id<.5) fill=mix(fill,gridColor,grid*.40);
+ else {
+   float relief = texture2D(reliefMap,mapUV).r - .805;
+   fill *= 1.+clamp(relief*1.85,-.24,.23)*reliefMix;
+ }
  vec3 view=normalize(cameraPosition);
  vec3 right=normalize(vec3(view.z,0.,-view.x)+vec3(.00001,0.,0.));
  vec3 key=normalize(view+.65*cross(view,right)-.55*right);
  float facing=max(dot(n,view),0.);
- float shade=.70+.20*sqrt(facing)+.13*max(dot(n,key),0.);
+ float shade=.58+.32*sqrt(facing)+.23*max(dot(n,key),0.);
  float dark=1.-night*.43*(1.-smoothstep(-.20,.20,dot(n,sun)));
  fill=mix(fill,borderColor,texture2D(strokes,mapUV).a*useStrokeMap);
- vec3 lit=fill*shade*dark+vec3(.015)*pow(1.-facing,4.)*dark;
+ vec3 lit=fill*shade*dark;
+ if(id>.5 && length(fill-borderColor)>.1) lit=mix(fill*dark,lit,.72);
+ // A cool grazing light gives the ocean depth while keeping country fills legible.
+ float limb = 1.-facing;
+ if(id<.5) lit+=rimColor*(.07*pow(max(dot(n,key),0.),4.)+.23*pow(limb,2.));
+ lit=mix(lit,rimColor,.18*pow(limb,3.)+.68*pow(limb,15.));
+ // Keep the price colour intact and mark only the inside of the outline.
+ vec2 dx=2.2*dFdx(mapUV), dy=2.2*dFdy(mapUV);
+ if(abs(id-activeId)<.5){
+   if(countryAt(mapUV+dx)!=id || countryAt(mapUV-dx)!=id ||
+      countryAt(mapUV+dy)!=id || countryAt(mapUV-dy)!=id) lit=highlight;
+ }
  gl_FragColor=vec4(lit,1.);}`,
   });
   const surface = new T.SphereGeometry(100, 180, 90);
@@ -179,7 +210,6 @@ export function renderGlobe(
     lastPaint = 0,
     slowSamples = 0,
     sampleStart = 0,
-    lastCoords = 0,
     lastSolar = 0,
     lastFollow = 0,
     dead = false,
@@ -195,25 +225,36 @@ export function renderGlobe(
   controls.addEventListener("end", () => {
     lastInput = performance.now();
   });
+  const countryIds = new Map(features.map((f, i) => [f.properties.iso, i + 1]));
+  let hoverIso: string | null = null;
+  function highlight(iso: string | null) {
+    hoverIso = iso;
+    const selected = current.markets.find(m => m.id === current.selected)?.country ?? current.selected;
+    uniforms.activeId.value = countryIds.get(iso ?? selected ?? "") ?? -1;
+    dirty = true;
+  }
   function update(s: GlobeInput) {
     if (current.selected && !s.selected) idleLocked = false;
     current = s;
     dirty = true;
     origin.set(colors);
-    const by = preferred(s.markets, s.visible);
+    const by = preferred(s.markets, s.visible, s.metric);
     const set = (i: number, hex: string) => {
       const v = parseInt(hex.slice(1), 16);
       target.set([v >> 16, (v >> 8) & 255, v & 255, 255], i * 4);
     };
     const tokens = readMapColors();
     const rgb = (hex: string) => new T.Vector3(...[1,3,5].map(i => parseInt(hex.slice(i, i+2), 16) / 255));
+    uniforms.highlight.value.copy(rgb(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()));
+    highlight(hoverIso);
+    uniforms.rimColor.value.copy(rgb(tokens["map-edge"]));
     uniforms.gridColor.value.copy(rgb(tokens.graticule));
     uniforms.borderColor.value.copy(rgb(tokens["map-line"]));
     lineMat.color.set(tokens["map-line"]);
     set(0, tokens.ocean);
     features.forEach((f, i) => {
       const m = by.get(f.properties.iso);
-      set(i + 1, color(m, !!m && s.visible.has(m.id), s.liveOnly, tokens));
+      set(i + 1, color(m, !!m && s.visible.has(m.id), s.liveOnly, tokens, s.metric));
     });
     blend = performance.now();
     uniforms.night.value = Number(s.night);
@@ -254,7 +295,9 @@ export function renderGlobe(
   }
   let tap: { id: number; x: number; y: number } | null = null;
   const canvas = renderer.domElement;
+  allowPageScroll(canvas, () => camera.zoom);
   canvas.onpointerdown = (e) => {
+    highlight(null);
     tap = e.isPrimary && !tap ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     handlers.hover(null, 0, 0);
   };
@@ -269,9 +312,14 @@ export function renderGlobe(
   canvas.onpointermove = (e) => {
     lastInput = performance.now();
     if (e.buttons || e.pointerType === "touch") return;
-    handlers.hover(pick(e), e.clientX, e.clientY);
+    const iso = pick(e);
+    if (iso !== hoverIso) highlight(iso);
+    handlers.hover(iso, e.clientX, e.clientY);
   };
-  canvas.onpointerleave = () => handlers.hover(null, 0, 0);
+  canvas.onpointerleave = () => {
+    highlight(null);
+    handlers.hover(null, 0, 0);
+  };
   function view(): View {
     return {
       lat: Math.atan2(camera.position.y, Math.hypot(camera.position.x, camera.position.z)) / rad,
@@ -280,6 +328,7 @@ export function renderGlobe(
     };
   }
   function moveTo(to: View) {
+    highlight(null);
     controls.autoRotate = false;
     // Clear residual drag inertia before an explicit country selection.
     controls.enableDamping = false;
@@ -340,7 +389,6 @@ export function renderGlobe(
       camera.updateProjectionMatrix();
       if (done) {
         flight = null;
-        handlers.coords(next.lat, next.lng);
       }
       dirty = true;
     }
@@ -350,7 +398,7 @@ export function renderGlobe(
     if (!dirty && !blend) return;
     dirty = false;
     if (blend) {
-      const t = reduce.matches ? 1 : Math.min(1, (now - blend) / 680);
+      const t = reduce.matches ? 1 : Math.min(1, (now - blend) / 160);
       for (let i = 0; i < colors.length; i++)
         colors[i] = origin[i] + (target[i] - origin[i]) * t;
       palette.needsUpdate = true;
@@ -374,14 +422,10 @@ export function renderGlobe(
       slowSamples = 0;
     }
     lastPaint = now;
+    uniforms.reliefMix.value = reliefReady ? 1 : 0;
     renderer.render(scene, camera);
-    if (now - lastCoords > 240) {
-      handlers.coords(
-        Math.asin(camera.position.y / camera.position.length()) / rad,
-        Math.atan2(camera.position.x, camera.position.z) / rad,
-      );
-      lastCoords = now;
-    }
+    const v = view();
+    handlers.coords(v.lat, v.lng, v.zoom);
   };
   frame = requestAnimationFrame(draw);
   return {
@@ -414,6 +458,7 @@ export function renderGlobe(
       geometry.dispose();
       lineMat.dispose();
       strokes.dispose();
+      relief.dispose();
       idMap.dispose();
       detailMap.dispose();
       palette.dispose();

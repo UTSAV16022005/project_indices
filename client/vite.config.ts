@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "127.0.0.1",
       proxy: {
+        "/login": { target: "http://127.0.0.1:" + (process.env.PORT || env.PORT || 4100), changeOrigin: true },
         "/api": {
           target: "http://127.0.0.1:" + (process.env.PORT || env.PORT || 4100),
           changeOrigin: true,
@@ -28,7 +29,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
-        input: { overview: "index.html", privacy: "privacy-and-data/index.html", account: "login/index.html" },
+        input: { overview: "index.html", privacy: "privacy-and-data/index.html" },
         output: {
           manualChunks(id) {
             if (id.includes("/node_modules/three/")) return "three";

@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import type { Market, Point } from "../../shared/types";
 import type { MarketList } from "../../shared/watchlist";
-import { marketUrl, useAccount } from "./account";
-import { AccountSessionState } from "./AccountControls";
+import { WeeklyTrend } from "./WeeklyTrend";
+import { ChangePill } from "./MarketMarks";
+import { marketUrl } from "./urls";
 import { Flag, Sparkline } from "./Directory";
-import { number, signed, direction } from "./format";
+import { number, signed, direction, shortName } from "./format";
 import { Page, useResource } from "./Page";
 import { useStore } from "./state";
 import { changeList, useLists } from "./watchlists";
@@ -52,7 +53,6 @@ function MiniChart({ market }: { market: Market }) {
 
 export function Watchlist() {
   const lists = useLists(),
-    session = useAccount((s) => s.session),
     markets = useStore((s) => s.markets);
   const [id, select] = useState("default"),
     [name, setName] = useState(""),
@@ -87,16 +87,14 @@ export function Watchlist() {
   const available = markets
     .filter((m) => !list.markets.includes(m.id))
     .sort((a, b) => a.name.localeCompare(b.name));
-  if (!session) return <Page needsMarkets={false} subtitle="Follow indices in named lists."><AccountSessionState /></Page>;
+  const candidates = ["usa", "ind", "jpn", "gbr", "deu", "aus", "bra", "zaf", "can", "kor", "fra", "mex"]
+    .flatMap(mid => available.filter(m => m.id === mid)).slice(0, 6);
+  const add = (mid: string) => void save(list, { ...list, markets: [...list.markets, mid] });
   return (
     <Page
-      subtitle={
-        session?.user
-          ? "Your watchlists are saved to your account."
-          : "Watchlists are saved in this browser. Sign in to use account lists across devices."
-      }
+      subtitle="Follow indices in your own lists. Changes are saved in this browser."
     >
-      <div className="controls">
+      <div className="controls watch-tools">
         <label>
           Watchlist
           <select
@@ -136,24 +134,23 @@ export function Watchlist() {
               placeholder="List name"
             />
           </label>
-          <button disabled={!name.trim() || busy}>Create list</button>
+          <button className="primary-action" disabled={!name.trim() || busy}><Plus size={16}/>Create list</button>
         </form>
       </div>
-      <div className="controls">
+      {error && <p role="alert">{error}</p>}
+      <section className="watch-active">
+      <div className="controls watch-heading">
+        <h2 aria-live="polite">{list.name} <small>{list.markets.length} {list.markets.length === 1 ? "index" : "indices"}</small></h2>
         <label>
-          Add index
           <select
+            aria-label="Add index"
             value=""
             disabled={busy}
             onChange={(e) => {
-              if (e.target.value)
-                void save(list, {
-                  ...list,
-                  markets: [...list.markets, e.target.value],
-                });
+              if (e.target.value) add(e.target.value);
             }}
           >
-            <option value="">Choose an index</option>
+            <option value="">Add an index…</option>
             {available.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name} · {m.indexName}
@@ -174,17 +171,8 @@ export function Watchlist() {
             <button onClick={() => setConfirm(true)}>Delete list</button>
           ))}
       </div>
-      {error && <p role="alert">{error}</p>}
-      <h2>
-        {list.name} <small>· {list.markets.length} indices</small>
-      </h2>
-      {!list.markets.length ? (
-        <p className="empty-panel">
-          This list is empty. Choose an index above to follow its price and
-          session history.
-        </p>
-      ) : (
-        <div className="wide-table">
+      {list.markets.length > 0 && (
+        <div className="wide-table mobile-rows saved-quotes">
           <table className="market-table">
             <thead>
               <tr>
@@ -276,6 +264,23 @@ export function Watchlist() {
           </table>
         </div>
       )}
+      {candidates.length > 0 && <section className="watch-start">
+        <h3>{list.markets.length ? "More benchmarks" : "Start following a market"}</h3>
+        <p>Choose Add to save an index to <strong>{list.name}</strong>.<span className="trend-note"> Charts show the past week.</span></p>
+        <div>
+          {candidates.map(m => <button key={m.id} className="watch-candidate" disabled={busy}
+            title={"Add " + m.indexName + " to " + list.name}
+            aria-label={"Add " + m.indexName + " to " + list.name} onClick={() => add(m.id)}>
+            <Flag m={m}/>
+            <span className="candidate-label"><b>{shortName(m)}</b>{m.name}</span>
+            <span className="candidate-chart"><WeeklyTrend id={m.id}/></span>
+            <span className="candidate-price">{number(m.quote?.level)}</span>
+            {m.quote && m.quality !== "Stale" ? <ChangePill value={m.quote.percent}/> : <span>{m.quote ? "Stale" : "No quote"}</span>}
+            <span className="add-action"><Plus size={15} aria-hidden/>Add</span>
+          </button>)}
+        </div>
+      </section>}
+      </section>
     </Page>
   );
 }

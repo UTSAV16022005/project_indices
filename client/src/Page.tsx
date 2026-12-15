@@ -4,30 +4,38 @@ import { pageTitle } from "./Navigation";
 
 export function Page({
   children,
+  controls,
+  headingActions,
   subtitle,
   needsMarkets = true,
 }: {
   children: ReactNode;
+  controls?: ReactNode;
+  headingActions?: ReactNode;
   subtitle: string;
   needsMarkets?: boolean;
 }) {
   const markets = useStore((s) => s.markets.length),
-    seen = useStore((s) => s.seen),
+    hasSnapshot = useStore((s) => s.hasSnapshot),
     failed = useStore((s) => s.loadFailed);
   return (
-    <main className="data-page">
+    <main className="data-page" data-page={pageTitle}>
       <header className="page-heading">
         <h1>{pageTitle}</h1>
         <p>{subtitle}</p>
+        {headingActions}
       </header>
+      {controls}
       {needsMarkets && !markets ? (
-        <p role="status">
+        <div role="status" className="page-state">
           {failed
             ? "Market data could not be loaded. Reconnecting to the feed…"
-            : seen
+            : hasSnapshot
               ? "The server returned no tracked markets."
               : "Loading tracked markets…"}
-        </p>
+          {!failed && !hasSnapshot && <div className="skeleton" aria-hidden="true"><i/><i/><i/></div>}
+          {(failed || hasSnapshot) && <a href="/status">View data status</a>}
+        </div>
       ) : (
         children
       )}

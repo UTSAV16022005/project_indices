@@ -2,15 +2,35 @@ import { geoDistance, geoInterpolate } from "d3-geo";
 import { rad, xyz, type Country, type GlobeInput } from "./geo";
 
 export type View = { lat: number; lng: number; zoom: number };
-export const overview: View = { lat: 24, lng: 31, zoom: 1 };
+export const overview: View = { lat: 27, lng: 44, zoom: 1 };
 export const minZoom = 0.65;
 export const maxZoom = 16000;
 export const limitZoom = (zoom: number) => Math.min(maxZoom, Math.max(minZoom, zoom));
-export const globeRadius = (width: number, height: number) => Math.min(width * 0.45, height * 0.46);
+export function globeRadius(width: number, height: number) {
+  // The toolbar and legend live outside the canvas. Leave the zoom controls clear.
+  return Math.max(1, Math.min(width / 2 - 48, height * .465));
+}
+
+// The canvas fills its panel. Leave the space outside the sphere available for page scrolling.
+export function allowPageScroll(canvas: HTMLCanvasElement, zoom: () => number) {
+  canvas.addEventListener("wheel", (event) => {
+    if (document.documentElement.scrollHeight <= innerHeight) return;
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const distance = Math.hypot(event.clientX - left - width / 2, event.clientY - top - height / 2);
+    if (distance > globeRadius(width, height) * zoom()) event.stopImmediatePropagation();
+  }, { capture: true, passive: true });
+}
+
 type Vec = [number, number, number];
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export function worldView(input: Pick<GlobeInput, "liveOnly" | "markets" | "visible">): View {
+export function worldView(input: Pick<GlobeInput, "liveOnly" | "markets" | "visible" | "region">): View {
+  if (input.region) return {
+    Americas: { lat: 10, lng: -84, zoom: 1 },
+    Europe: { lat: 52, lng: 14, zoom: 2.4 },
+    "Middle East & Africa": { lat: 6, lng: 30, zoom: 1.23 },
+    "Asia-Pacific": { lat: 16, lng: 113, zoom: 1.03 },
+  }[input.region];
   if (!input.liveOnly) return overview;
   const locations = new Map<string, { lat: number; lng: number; direction: Vec }>();
   for (const m of input.markets) {

@@ -83,3 +83,10 @@ test("timeline clips a New Zealand session that crosses UTC midnight", () => {
   const h = hours(nz, at("2026-11-20T00:00"));
   assert.deepEqual(h.timeline, [[0, 225]]);
 });
+
+test("a repeated regular-session flag cannot reopen a closed exchange", () => {
+  assert.equal(hours(ny, at("2026-11-22T15:00"), "REGULAR").status, "CLOSED");
+  assert.equal(hours(ny, at("2026-11-26T15:00"), "REGULAR").status, "HOLIDAY");
+  assert.equal(hours(ny, at("2026-11-27T18:05"), "REGULAR").status, "CLOSED");
+  assert.equal(hours(ny, at("2026-11-27T17:55"), "REGULAR").status, "LIVE");
+});

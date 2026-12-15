@@ -7,7 +7,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.45 var(--font);
+  font: 14px/1.43 var(--font);
   font-variant-numeric: tabular-nums;
 }
 button,
@@ -46,6 +46,9 @@ input:focus-visible,
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+input:focus-visible, select:focus-visible {
+  outline-offset: 2px;
+}
 h1,
 h2,
 h3,
@@ -83,9 +86,7 @@ h3 {
 .coordinates,
 .price,
 .detail-numbers dd,
-.detail-time b,
-.timeline-axis small,
-.track small {
+.detail-time b {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -146,7 +147,6 @@ h3 {
   font-size: 12px;
   margin-right: 13px;
 }
-.account-link,
 .icon,
 .small-button,
 .back,
@@ -158,7 +158,6 @@ h3 {
 }
 .icon,
 .small-button,
-.account-link,
 .region-button {
   height: 30px;
   border-radius: var(--radius);
@@ -167,14 +166,9 @@ h3 {
 .icon {
   width: 31px;
 }
-.account-link {
-  padding: 0 9px;
-  margin-right: 7px;
-  border: 1px solid var(--line);
-}
+
 .icon:hover,
 .small-button:hover,
-.account-link:hover,
 .popover button:hover {
   background: var(--hover);
 }
@@ -285,13 +279,12 @@ h3 {
 }
 .workspace {
   flex: 1;
-  min-height: 0;
+  min-height: 324px;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   padding: 0 var(--gutter) 12px;
-  row-gap: 12px;
-  grid-template-rows: minmax(0, 1fr) var(--timeline);
 }
-.upper {
+.market-panels {
   position: relative;
   min-height: 0;
   display: grid;
@@ -317,16 +310,11 @@ h3 {
   margin-left: 7px;
   container-type: inline-size;
 }
-.globe-card, .directory, .lower {
+.globe-card, .directory {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
 .globe-card, .directory { overflow: clip; }
-.lower {
-  position: relative;
-  min-height: 0;
-  border-top: 1px solid var(--line);
-}
 .splitter {
   position: absolute;
   z-index: 5;
@@ -341,13 +329,6 @@ h3 {
   transform: translateX(-50%);
   cursor: col-resize;
 }
-.timeline-splitter {
-  height: 8px;
-  left: 0;
-  right: 0;
-  top: -4px;
-  cursor: row-resize;
-}
 .splitter::after {
   content: "";
   position: absolute;
@@ -359,12 +340,6 @@ h3 {
   width: 2px;
   height: 25px;
   top: calc(50% - 12px);
-}
-.timeline-splitter::after {
-  top: 3px;
-  height: 2px;
-  width: 28px;
-  left: calc(50% - 14px);
 }
 .splitter:hover,
 .splitter:focus-visible {
@@ -493,8 +468,7 @@ h3 {
   background: var(--hover);
 }
 .globe-legend,
-.list-foot,
-.timeline-foot {
+.list-foot {
   display: flex;
   align-items: center;
   gap: 15px;
@@ -672,8 +646,7 @@ h3 {
   height: 13px;
 }
 .directory-list,
-.detail-content,
-.timeline-body {
+.detail-content {
   min-height: 0;
   flex: 1;
   overflow: auto;
@@ -749,15 +722,11 @@ h3 {
 }
 .compact-name { display: none; }
 @container (max-width: 445px) {
-  .list-table:not(.live-table) :is(col, td, th):nth-child(2),
   .list-table:not(.live-table) .wide-name { display: none; }
   .list-table:not(.live-table) .compact-name { display: inline; }
   .list-table:not(.live-table) .country-col { width: 44%; }
   .list-table:not(.live-table) .level-col { width: 30%; }
   .list-table:not(.live-table) .change-col { width: 26%; }
-}
-.country-row td:nth-child(2) {
-  color: var(--secondary);
 }
 .row-flag,
 .flag img {
@@ -903,130 +872,9 @@ h3 {
   display: block;
   margin-top: 9px;
 }
-.timeline {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--surface);
-  --lane-label: clamp(140px, 16vw, 240px);
-}
-.timeline .panel-head {
-  height: calc(var(--timeline-bar) - 2px);
-  border-bottom: 0;
-  border-radius: var(--radius);
-}
-.timeline h2 button,
-.timeline-date,
-.timeline-foot button,
-.timeline-foot span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.timeline-date small {
-  color: var(--muted);
-}
-.timeline-date button {
-  font-size: 12px;
-}
-.timeline-foot {
-  justify-content: space-between;
-  min-height: 25px;
-}
-.timeline-foot i {
-  width: 11px;
-  height: 6px;
-  background: var(--muted);
-}
-.timeline-axis,
-.lane-row {
-  display: grid;
-  grid-template-columns: var(--lane-label) minmax(0, 1fr);
-  width: 100%;
-  padding: 0 17px;
-}
-.timeline-axis {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 25px;
-  align-items: center;
-  font-size: 11px;
-  background: var(--raised);
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-}
-.timeline-axis > div {
-  display: flex;
-  justify-content: space-between;
-}
-.timeline-axis small {
-  font-size: 10px;
-}
-.lanes {
-  position: relative;
-}
-.lane-row {
-  height: 28px;
-  text-align: left;
-  border-bottom: 1px solid var(--rule);
-}
-.lane-row:hover {
-  background: var(--hover);
-}
-.lane-row > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-}
 .flag {
   display: inline-flex;
   align-items: center;
-}
-.track {
-  position: relative;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 16.6667%);
-}
-.track i {
-  position: absolute;
-  top: 30%;
-  height: 40%;
-  background: var(--muted);
-  border-radius: 2px;
-}
-.track .live {
-  background: var(--text);
-}
-.track small {
-  position: absolute;
-  top: 5px;
-  left: 7px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.now-track {
-  position: absolute;
-  inset: 0 17px 0 calc(var(--lane-label) + 17px);
-  pointer-events: none;
-  overflow: hidden;
-}
-.now-track i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed var(--secondary);
-}
-.now-track b {
-  position: absolute;
-  top: 0;
-  left: 2px;
-  font: 10px var(--mono);
-  color: var(--secondary);
 }
 .muted {
   padding: 8px 16px;
@@ -1041,7 +889,7 @@ h3 {
   font-size: 11px;
   color: var(--muted);
 }
-.footbar a {
+.footbar a:last-child {
   margin-left: auto;
 }
 @media (max-width: 1000px) {
@@ -1062,11 +910,10 @@ h3 {
     gap: 8px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   :root {
     --gutter: 8px;
     --panel-pad: 12px;
-    --timeline-bar: 38px;
   }
   .terminal {
     min-height: 560px;
@@ -1087,11 +934,7 @@ h3 {
   .utc {
     display: none;
   }
-  .account-link {
-    margin: 0;
-    padding: 0 6px;
-    height: 27px;
-  }
+
   .nav-right {
     gap: 1px;
   }
@@ -1117,11 +960,15 @@ h3 {
   .next-session::before {
     margin-right: 6px;
   }
-  .upper {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: var(--mobile-split) minmax(0, 1fr);
+  .workspace {
+    min-height: 516px;
+    padding-bottom: 6px;
   }
-  .workspace { padding-bottom: 6px; row-gap: 8px; }
+  .market-panels {
+    --map-height: clamp(192px, var(--mobile-split), calc(100% - 245px));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: var(--map-height) minmax(0, 1fr);
+  }
   .globe-card,
   .directory {
     grid-column: 1 / -1;
@@ -1139,7 +986,7 @@ h3 {
     height: 8px;
     left: 0;
     right: 0;
-    top: var(--mobile-split);
+    top: var(--map-height);
     bottom: auto;
     transform: translateY(-50%);
     cursor: row-resize;
@@ -1231,20 +1078,6 @@ h3 {
   }
   .country-row th button {
     gap: 5px;
-  }
-  .timeline {
-    --lane-label: 100px;
-  }
-  .timeline-axis,
-  .lane-row {
-    padding: 0 8px;
-  }
-  .now-track {
-    left: calc(var(--lane-label) + 8px);
-    right: 8px;
-  }
-  .timeline-axis small:nth-child(even) {
-    visibility: hidden;
   }
   .footbar {
     gap: 7px;

@@ -85,15 +85,13 @@ export function hours(
     POSTPOST: "CLOSED",
     CLOSED: "CLOSED",
   };
-  if (
-    providerState &&
-    mapped[providerState] &&
-    !(
-      status === "LUNCH BREAK" && ["REGULAR", "CLOSED"].includes(providerState)
-    ) &&
-    !(status === "HOLIDAY" && mapped[providerState] === "CLOSED")
-  )
+  // The batch feed can repeat the prior session's REGULAR state along
+  // with Friday's close. Require an actual exchange interval to open,
+  // and keep lunch, holidays and special closures from the calendar.
+  if (providerState && mapped[providerState] && (live || today.length) &&
+      status !== "LUNCH BREAK" && (providerState !== "REGULAR" || live)) {
     status = mapped[providerState];
+  }
   return {
     status,
     nextOpen: next?.[0].toUTC().toISO() ?? null,

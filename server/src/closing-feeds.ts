@@ -23,7 +23,7 @@ const bulletins = {
 };
 type Bulletin = (typeof bulletins)[keyof typeof bulletins];
 
-async function download(url: URL | string, init?: RequestInit) {
+export async function download(url: URL | string, init?: RequestInit) {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw Error("Closing feed unavailable");
   return response;
@@ -44,6 +44,7 @@ export function closingObservation(rows: Close[], source: string, zone: string):
       change: level - previousClose, percent: (level / previousClose - 1) * 100,
       source, frequency: "eod", delayed: true, sessionDate, asOf: day.toUTC().toISO()! },
     points: [],
+    closes: sorted.slice(0, -1).map(([day, close]) => ({ day, close })),
   };
 }
 
@@ -77,11 +78,11 @@ async function readBulletins(venue: Bulletin) {
   return closingObservation(rows, venue.source, venue.zone);
 }
 const shared = new Map<string, { expires: number; pending: Promise<Observation> }>();
-function sharedClose(key: string, read: () => Promise<Observation>) {
+export function sharedClose(key: string, read: () => Promise<Observation>, ttl = 3600000) {
   const hit = shared.get(key);
   if (hit && hit.expires > Date.now()) return hit.pending;
   const pending = read().catch(error => { shared.delete(key); throw error; });
-  shared.set(key, { expires: Date.now() + 3600000, pending });
+  shared.set(key, { expires: Date.now() + ttl, pending });
   return pending;
 }
 
@@ -156,7 +157,7 @@ export function closingProvider(m: MarketConfig): Provider | undefined {
   if (hasIndicativeSeries(m)) {
     const source = "Trading Economics (indicative)";
     return { name: source, read: () => sharedClose("te/" + m.id, async () =>
-      closingObservation(await indicativeCloses(m), source, m.timezone)) };
+        closingObservation(await indicativeCloses(m), source, m.timezone), 12 * 3600000) };
   }
   if (!m.msciCode || !m.msciCurrency || process.env.MSCI_LICENSED !== "true") return;
   return { name: "MSCI", async read() {

@@ -44,6 +44,12 @@ export async function indicativeCloses(m: MarketConfig) {
     d1: today.minus({ days: 28 }).toISODate()!, d2: today.toISODate()!,
   });
   const rows = z.array(z.object({ Symbol: z.string(), Date: z.string(), Close: z.number().nullable() })).parse(result);
-  return rows.flatMap(row => row.Symbol === symbol && row.Close !== null ?
-    [{ day: row.Date.split("T")[0], value: row.Close }] : []);
+  return rows.flatMap(row => {
+    if (row.Symbol !== symbol || row.Close === null) return [];
+    // Historical JSON can use day/month/year as well as an ISO timestamp.
+    const day = row.Date.includes("/")
+      ? DateTime.fromFormat(row.Date, "d/M/yyyy", { zone: "utc" }).toISODate()
+      : row.Date.split("T")[0];
+    return day ? [{ day, value: row.Close }] : [];
+  });
 }

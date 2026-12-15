@@ -46,6 +46,28 @@
 .market-table tbody tr:hover {
   background: var(--surface);
 }
+/* Retain the row identity while inspecting returns and clocks off screen. */
+.screen-scroll [data-first="Country"] [data-column="Country"] {
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--line);
+}
+.screen-scroll th[data-column="Country"] { z-index: 2; }
+.screen-scroll td[data-column="Country"] { background: var(--surface); }
+.screen-scroll tr:hover td[data-column="Country"] { background: var(--hover); }
+.screen-scroll .stale-note { font: 11px var(--font); color: var(--secondary); }
+@media (max-width: 767px) {
+  .screen-scroll [data-column="Country"] a {
+    display: block;
+    width: min(33vw, 190px);
+    white-space: normal;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .screen-scroll .stale-note { display: block; line-height: 12px; }
+  .screen-scroll [data-column="Last"] { min-width: 27vw; }
+  .screen-scroll [data-column="Chg%"] { min-width: 22vw; }
+}
 .column-picker {
   position: relative;
 }

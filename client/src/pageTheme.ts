@@ -1,4 +1,5 @@
 try {
+  document.documentElement.dataset.palette = localStorage.getItem("wmg.accessible") === "true" ? "accessible" : "standard";
   document.documentElement.dataset.theme =
     localStorage.getItem("wmg.light") === "true" ? "light" : "dark";
 } catch {

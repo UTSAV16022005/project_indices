@@ -1,4 +1,6 @@
-import type { Market } from "../../../shared/types";
+import type { Market, Region } from "../../../shared/types";
+import { priceStep, steps } from "../marketVisual";
+import type { Metric } from "../MarketPeriod";
 export interface Country {
   type: "Feature";
   properties: { iso: string; name: string };
@@ -16,24 +18,23 @@ export function xyz(
     r * Math.cos(lat * rad) * Math.cos(lng * rad),
   ];
 }
-const mapTokens = ["ocean", "land", "no-quote", "flat", "gain", "loss", "open-land", "map-line", "graticule"] as const;
+const mapTokens = ["ocean", "map-edge", "land", "no-quote", "flat", "gain", "loss", "open-land", "map-line", "graticule", ...steps] as const;
 export type MapColors = Record<(typeof mapTokens)[number], string>;
 export function readMapColors(): MapColors {
   const style = getComputedStyle(document.documentElement);
-  return Object.fromEntries(mapTokens.map(key => [key, style.getPropertyValue("--" + key).trim()])) as MapColors;
+  const { theme, palette } = document.documentElement.dataset;
+  return Object.fromEntries(mapTokens.map(key => {
+    const mapValue = theme !== "light" && palette !== "accessible" && /^(gain|loss)-/.test(key)
+      ? style.getPropertyValue("--map-" + key).trim() : "";
+    return [key, mapValue || style.getPropertyValue("--" + key).trim()];
+  })) as MapColors;
 }
-export function color(m: Market | undefined, visible: boolean, liveOnly: boolean, palette: MapColors) {
+export function color(m: Market | undefined, visible: boolean, liveOnly: boolean, palette: MapColors, metric?: Metric) {
   if (liveOnly) return visible && m?.status === "LIVE" ? palette["open-land"] : palette.land;
   if (!visible || !m) return palette.land;
-  if (!m.quote) return palette["no-quote"];
-  const change = m.quote.percent;
-  if (!change) return palette.flat;
-  const end = palette[change > 0 ? "gain" : "loss"];
-  const intensity = 0.24 + 0.76 * Math.min(1, Math.abs(change) / 3);
-  return "#" + [1, 3, 5].map(start => {
-    const channel = (hex: string) => parseInt(hex.slice(start, start + 2), 16);
-    return Math.round(channel(palette.flat) + (channel(end) - channel(palette.flat)) * intensity).toString(16).padStart(2, "0");
-  }).join("");
+  const value = metric ? metric.returns.get(m.id) : m.quote?.percent;
+  if (value == null) return palette["no-quote"];
+  return palette[priceStep(value * 2 / (metric?.limit ?? 2))];
 }
 export function solar(now = new Date()) {
   const utc = (now.getTime() / 86400000) % 1;
@@ -45,7 +46,9 @@ export function solar(now = new Date()) {
   };
 }
 export type GlobeInput = {
+  metric: Metric;
   liveOnly: boolean;
+  region?: Region | null;
   markets: Market[];
   visible: Set<string>;
   accessible: boolean;
@@ -65,15 +68,19 @@ export type GlobeController = {
 export type GlobeHandlers = {
   pick: (iso: string) => void;
   hover: (iso: string | null, x: number, y: number) => void;
-  coords: (lat: number, lng: number) => void;
+  coords: (lat: number, lng: number, zoom: number) => void;
 };
-export function preferred(markets: Market[], visible: Set<string>) {
+export function preferred(markets: Market[], visible: Set<string>, metric?: Metric) {
   const byCountry = new Map<string, Market>();
-  for (const m of markets)
-    if (
-      !byCountry.has(m.country) ||
-      (!visible.has(byCountry.get(m.country)!.id) && visible.has(m.id))
-    )
+  const score = (m: Market) => {
+    const value = metric?.returns.get(m.id);
+    return value != null ? Math.abs(value) : m.quote ? -1 : -2;
+  };
+  for (const m of markets) {
+    const prev = byCountry.get(m.country);
+    if (!prev || (!visible.has(prev.id) && visible.has(m.id)) ||
+      (visible.has(prev.id) === visible.has(m.id) && score(m) > score(prev)))
       byCountry.set(m.country, m);
+  }
   return byCountry;
 }

@@ -2,36 +2,54 @@
 
 [![CI](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml/badge.svg)](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml)
 
-An interactive globe with a searchable directory of 249 ISO-coded countries and territories and five additional map areas. Select a place to center its outline and see its market details. The app tracks equity-market records in 172 countries and territories, including regional exchanges and venues whose current equity listings are unconfirmed. The default configuration retrieved 93 quotes across 89 jurisdictions in the last coverage check. Each quote shows its provider and observation date. [Country-by-country coverage](docs/coverage.md)
+Explore market returns on a world map or an interactive globe. The directory covers 249 ISO-coded countries and territories and five additional map areas. It tracks equity-market records in 172 countries and territories, including regional exchanges and venues whose current equity listings are unconfirmed. Each quote shows its provider and observation date. Data status shows current coverage. [Country-by-country coverage](docs/coverage.md)
 
-![World Markets Globe dashboard with the globe, market directory and session timeline](docs/overview.jpg)
+![Interactive globe with index returns and searchable directory](docs/screenshots/page-globe.png)
 
 ## Features
 
-- Select a country on the globe or find it in the directory to center its boundaries and inspect its exchanges.
+- Start on the 3D globe and switch to Map to see every region at once. Select a country or search the directory to inspect its exchanges.
+- Choose Day, 1W, 1M or YTD to update the map, ranking and regional counts. Choose a regional bar to narrow the view. Stale and unavailable returns are excluded from rankings and breadth calculations.
 - Filter by session status and region, inspect benchmark changes and share a market through its URL.
-- Explore exchange-local holidays, early closes, lunch breaks and the UTC session timeline.
+- Explore exchange-local holidays, early closes and lunch breaks in Calendar and Hours.
 - Read each quote's provider and observation time, including when a feed goes stale.
 - Use the WebGL globe or its Canvas fallback, with locally stored display preferences.
-- Create an account, save markets from their detail panels and reopen them from your watchlist.
+- Inspect a price chart with the pointer or keyboard, switch benchmarks within a country, or open Compare from the detail panel.
+- Create named watchlists immediately. Lists and preferences stay in this browser.
 
 ## Workspace pages
 
-Open the navigation rail on desktop or the bottom tabs on mobile. Pin the rail to keep its labels visible. Press Ctrl/Cmd+K to find a page or market, or press `?` for shortcuts. Market links such as `/?market=jpn` open the same detail panel from any page.
+Use the top navigation on desktop or the bottom tabs on mobile. **More → Pin sidebar** keeps all pages and exchange clocks visible on desktop. Press Ctrl/Cmd+K to find a page or market, or press `?` for shortcuts. Market links such as `/?market=jpn` open a market directly. The browser remembers the last projection. The URL can override it with `/?view=map&period=1M` or `/?view=globe`.
 
 | Page | What you can do | Preview |
 | --- | --- | --- |
-| Globe `/` | Explore the map, directory, movers and session timeline. | [Globe](docs/screenshots/page-globe.png) |
-| Heatmap `/heatmap` | Group equal-size index tiles by region or session, change the return period and open a market. | [Heatmap](docs/screenshots/page-heatmap.png) |
-| Screener `/screener` | Search, sort, select columns and export filtered indices to CSV. The URL preserves the view. | [Screener](docs/screenshots/page-screener.png) |
-| Compare `/compare?compare=usa,jpn,ind` | Compare up to five rebased indices and daily-return correlations for overlapping observations. | [Compare](docs/screenshots/page-compare.png) |
+| Overview `/` | Select a country, sort the directory by name, price or change, and inspect watchlists and movers. | [Map](docs/screenshots/market-overview.png) · [Globe](docs/screenshots/page-globe.png) |
+| Heatmap `/heatmap` | Group equal-size tiles by region or session. Arrows and signed percentages show direction. Group averages exclude missing and stale returns. | [Heatmap](docs/screenshots/page-heatmap.png) |
+| Screener `/screener` | Explore four interactive diagrams or switch to a sortable table. Search, filter and export matching entries to CSV. | [Sankey](docs/screenshots/screener-sankey.png) |
+| Compare `/compare?compare=usa,jpn,ind` | Compare up to five rebased indices. Inspect daily closes on the chart and compare actual coverage dates and daily-return correlations. | [Compare](docs/screenshots/page-compare.png) |
 | Calendar `/calendar` | Inspect exchange holidays, early closes and calendar coverage. Export the filtered month as an iCalendar file. | [Calendar](docs/screenshots/page-calendar.png) |
 | Hours `/hours` | View exchange clocks, lunch breaks and the next scheduled transition. | [Hours](docs/screenshots/page-hours.png) |
 | Data status `/status` | Inspect provider health, market data quality and observation dates. | [Data status](docs/screenshots/page-status.png) |
 | Settings `/settings` | Change display preferences, number format, market-detail time zone and landing page, or reset panel sizes and the rail pin. | [Settings](docs/screenshots/page-settings.png) |
-| Watchlist `/watchlist` | Create named lists, add or remove indices and reorder by dragging or using arrow buttons. Guests save lists in this browser. Signed-in accounts store them in MongoDB. | [Watchlist](docs/screenshots/page-watchlist.png) |
+| Watchlist `/watchlist` | Create named lists, add or remove indices and reorder by dragging or using arrow buttons. Lists persist locally. | [Watchlist](docs/screenshots/page-watchlist.png) |
 
-Screenshots use the development fixture feed. Production comparison history comes from SQLite. `GET /api/markets/:id/history?range=1M` accepts `1M`, `6M`, `YTD` and `1Y`. It returns the last stored level for each available session in date order. A current session's level can still change. Existing installations recover available sessions from their intraday cache. Missing observations appear as gaps in coverage, and periods without a usable baseline have no reported return.
+[Compare the Globe, Heatmap, Screener and Hours before and after the visual update](docs/screenshots/README.md) at desktop and phone sizes in both themes.
+
+### Reading the Screener
+
+Each market entry counts once, including entries that share a benchmark. Ribbon width measures how many entries follow a path. The charts do not measure investment flows, traded volume or market cap.
+
+| View | What it shows |
+| --- | --- |
+| [Sankey](docs/screenshots/screener-sankey.png) | Ribbon colours follow the return or data status at the right edge. Select a path to filter the list, or hover or focus a market to trace it. |
+| [Alluvial](docs/screenshots/screener-alluvial.png) | Each ribbon follows the same markets across day, week, month and year-to-date return windows. All four windows end at each market’s latest quote. |
+| [Convergence](docs/screenshots/screener-convergence.png) | Regional shares of advancing markets combine into the overall share. The denominator includes flat returns and excludes stale or missing data. |
+| [Flow](docs/screenshots/screener-flow.png) | See which markets have a quote and which lack a benchmark, need a feed or are waiting for a price. |
+| [Table](docs/screenshots/screener-table.png) | Sort prices, changes and exchange times, and pick columns for a CSV export. |
+
+Select a ribbon or label to narrow the market list and CSV export. Hover over a result or focus its link to trace its path. Press Escape in the chart or list to clear a selection. Copy the URL to share the current filters, diagram and selection. For example, `/screener?view=sankey&period=1W&region=Europe` shows European markets split by weekly performance. Membership updates with the feed.
+
+The [overview](docs/screenshots/page-globe.png) shows the redesigned interface with the local quote feed. The before and after screenshots use the development fixture feed. The [market detail](docs/screenshots/market-detail.png), Compare, Calendar, Data status, Settings and Watchlist examples use a local server with the configured feeds and an isolated browser profile. The detail chart and Compare use the same SQLite history. `GET /api/markets/:id/history?range=1M` accepts `1M`, `6M`, `YTD` and `1Y`. It returns the last stored level for each available session in date order. A current session's level can still change. The server imports available sessions from its intraday cache. The Yahoo chart adapter requests up to one year of daily levels on first use, then refreshes the latest month. Other feeds can have shorter coverage. Missing observations appear as gaps in coverage, and periods without a usable baseline have no reported return.
 
 ## Architecture
 
@@ -77,7 +95,6 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | Variable | Meaning |
 | --- | --- |
 | `PORT` / `HOST` | Express listen port and address |
-| `MONGODB_URI` / `MONGODB_DB` | Server-only account database connection and database name (default `world_markets`). With no URI, guest access remains available. |
 | `SQLITE_PATH` | Persistent database path, relative to the repository root or absolute. Default is `server/data/markets.sqlite` |
 | `TRUST_PROXY` | Default `false`. Prefer trusted proxy IPs or CIDRs (comma separated). A hop count is supported on fixed-length paths; `true` means one hop. Restrict direct access to Express and configure the edge to overwrite forwarded headers. Rate limits use the resulting client IP. |
 | `MAX_SSE_CLIENTS` / `MAX_SSE_PER_IP` | Concurrent stream limits per server (1000) and per client IP (10) |
@@ -85,25 +102,20 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | `CORS_ORIGIN` | Comma-separated browser origins allowed to read the API |
 | `MOCK_MODE` | Enable development fixtures. Requires `NODE_ENV=development` |
 | `TWELVE_DATA_KEY`, `FINNHUB_KEY`, `POLYGON_KEY` | Optional server-side failover credentials. Index coverage depends on the provider account and symbol mapping |
-| `TRADING_ECONOMICS_KEY` | Optional historical market-data access for 22 mapped national benchmarks. Each lookup requires a unique country and benchmark match |
+| `TRADING_ECONOMICS_KEY` | Optional historical market-data access for 10 additional benchmarks and 12 backups. Each lookup requires a unique country and benchmark match |
 | `MSCI_LICENSED` | Set to `true` if your licence covers the configured MSCI daily series and intended display |
 
 The [market registry](server/src/markets.config.ts) includes [eastern](server/src/coverage.east.ts) and [western](server/src/coverage.west.ts) venue directories. Entries identify the jurisdiction, venue, benchmark where available, local time zone, and source. Countries sharing a regional exchange display its shared benchmark. Directory entries can be selected even when a quote or trading calendar is unavailable.
 
 The default feeds use Yahoo Finance and published exchange or federation data. Exchange bulletins supply dated daily closes. For additional national benchmarks, request stock-index historical API access from [Trading Economics](https://tradingeconomics.com/api/pricing.aspx). Its observations are labelled indicative. For a backup on existing mapped indices, [Twelve Data](https://twelvedata.com/register) offers a basic account. Entitlements vary by instrument and plan. Copy the credential into the matching variable in the root `.env` and restart Express. Credentials stay server-side.
 
-## Connect accounts to MongoDB Atlas
-
-1. In Atlas Data Explorer, open **Create Database** for your cluster. Enter **world_markets** for Database Name and **users** for Collection Name. Leave **Time-Series** unchecked and select **Create Database**. The app creates the sessions collection and indexes on first account use.
-2. Under **Database Access**, add a password-authenticated database user for the app. Give it the **readWrite** role scoped to **world_markets**. Use this database username and password in the connection string. [Atlas database users](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/)
-3. Under **Network Access**, add your development machine’s public IP. For deployment, add the outbound IP addresses of your application host. [Atlas IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/)
-4. On **Cluster0**, choose **Connect → Drivers → Node.js** and copy the connection string. Replace the credential placeholders with your database credentials, percent-encoding special characters in the username or password. Keep the supplied hostname and query options. [Atlas driver connection guide](https://www.mongodb.com/docs/atlas/driver-connection/)
-5. Put the complete URI in `MONGODB_URI` in the root `.env`. Set `MONGODB_DB=world_markets`. Keep the URI private.
-6. Restart `npm run dev`. Open [the local login page](http://127.0.0.1:5173/login/), choose **Create an account**, then open a market and select **Save to watchlist**. Open **My account** to see it. Atlas Data Explorer will show the account in **users** and its session in **sessions**.
-
 ## Deployment
 
-For accounts, set `MONGODB_URI` as a secret on your hosting platform and `MONGODB_DB=world_markets`. Set `NODE_ENV=production` and serve the app and API at the same HTTPS origin so browsers can use the secure session cookie. The Docker image already sets production mode.
+This version is public and has no sign-in flow or account API. It uses SQLite for the market cache. Watchlists and display settings stay in local storage for the current browser and origin. Clearing site data removes them. Old login links redirect to the globe and preserve valid market IDs.
+
+For an upgrade, remove any legacy MongoDB connection variables from the hosting configuration. This release does not migrate or delete existing account records. Review retention separately before retiring an old database.
+
+Set `NODE_ENV=production` and serve the site and API from the same HTTPS origin. The Docker image already sets production mode.
 
 For a Node deployment, set `PUBLIC_ORIGIN` to the site's public origin before building. Run `npm ci`, `npm run build` and `npm start`. Set `HOST=0.0.0.0` inside containers or when the platform needs an external bind. Set `SQLITE_PATH` to a writable persistent disk. Keep one server process per database.
 
@@ -123,11 +135,10 @@ Set `TRUST_PROXY` to the addresses or CIDRs of the actual proxy chain and restri
 
 ## Using the globe
 
-Drag to rotate, scroll or pinch to zoom, or use the zoom and reset controls. Select a country to center its full outline and open its market details. Tickers, directory rows and timeline entries also select markets. On a phone, details open in a bottom sheet. The address bar preserves the market, search, region, and status filters.
+Choose a region from the globe title or open one of the index labels. Use Layers to turn labels off. Drag to rotate, scroll or pinch to zoom, or use the zoom and reset controls. Select a country to center its full outline and open its market details. Tickers and directory rows also select markets. The ticker shows sampled prices from the latest session. Directory charts show the most recent quoted week. The percentage beside a chart shows that session's change. Select a directory column heading to change the order, select it again to reverse the order, then select it a third time to restore the largest absolute changes first. On a phone, scroll down from the map to inspect the chart, quote source and observation time. The expand button gives the map the whole screen. Press Escape or use the same button to return. The address bar preserves the market, search, region, and status filters.
 
-The legend expresses percentage change against the previous trading close. Closed markets retain muted session colours. The live advancing and declining totals use current-session observations. A flat or pending index contributes to neither total. Display settings persist locally, including theme, palette, day/night shading, follow-the-sun and idle rotation.
+The seven-step legend shows the change from the previous close and saturates at ±2%. Separate neutral fills identify markets without a quote and untracked areas. Breadth counts the share of positive changes among open indices with a current-session price. When all known sessions are closed, the summary uses the latest closes. Stale quotes are excluded in either mode and unchanged prices count as flat. Display settings persist locally, including theme, palette, day/night shading, follow-the-sun and idle rotation.
 
-The timeline uses UTC midnight boundaries. Sessions that cross midnight appear on both dates, and lunch breaks leave gaps. Change the date to inspect another trading day or expand the timeline to see every matching index.
 
 ## Coverage and maintenance
 

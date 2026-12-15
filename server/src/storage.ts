@@ -54,6 +54,10 @@ export function persist(id: string, o: Observation) {
   db.exec("BEGIN IMMEDIATE");
   try {
     putQuote.run(id, JSON.stringify(o.quote));
+    for (const { day, close } of o.closes ?? []) {
+      if (day < o.quote.sessionDate && Number.isFinite(close) && close > 0)
+        putDaily.run(id, day, close);
+    }
     putDaily.run(id,o.quote.sessionDate,o.quote.level);
     putHistory.run(id, o.quote.sessionDate, JSON.stringify(points));
     db.prepare(
@@ -90,6 +94,15 @@ const baseline = db.prepare("SELECT close FROM daily_prices WHERE id=? AND day<=
 const findDaily = db.prepare("SELECT day, close FROM daily_prices WHERE id=? AND day BETWEEN ? AND ? AND close>0 ORDER BY day");
 export function dailyBars(id:string,from:string,to:string){
   return findDaily.all(id,from,to) as {day:string;close:number}[];
+}
+const week = db.prepare("SELECT day, close FROM daily_prices WHERE id=? AND day BETWEEN date(?,'-6 days') AND ? AND close>0 ORDER BY day");
+export function weeklyCloses() {
+  const result: Record<string, { day: string; close: number }[]> = {};
+  for (const [id, quote] of cache) {
+    const bars = week.all(id, quote.sessionDate, quote.sessionDate) as { day: string; close: number }[];
+    if (bars.length >= 2) result[id] = bars;
+  }
+  return result;
 }
 export function periodReturns() {
   const result: Record<string,Record<string,number>> = {};

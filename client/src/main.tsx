@@ -4,4 +4,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./styles.css";
 import { App } from "./App";
+import "./polish.css";
+import "./terminal.css";
+import "./screener.css";
+import "./exchange.css";
 createRoot(document.getElementById("root")!).render(<App />);
