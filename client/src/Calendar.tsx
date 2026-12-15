@@ -35,7 +35,7 @@ function exportCalendar(events: CalendarEvent[]) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//World Markets Globe//Market Calendar//EN",
+    "PRODID:-//MarketAtlas//Market Calendar//EN",
     "CALSCALE:GREGORIAN",
   ];
   const stamp = DateTime.utc().toFormat("yyyyMMdd'T'HHmmss'Z'");

@@ -147,7 +147,9 @@ export function App() {
   const summary = useMemo(() => marketSummary(s.markets, minute), [s.markets, minute]);
   const marketTitle = s.markets.find((m) => m.id === s.selected)?.indexName;
   useEffect(() => {
-    document.title = (path === "/" && marketTitle ? "Globe · "+marketTitle : pageTitle) + " · World Markets Globe";
+    document.title = path === "/" && !marketTitle
+      ? "MarketAtlas · Global stock markets and exchange hours"
+      : (path === "/" ? marketTitle : pageTitle) + " · MarketAtlas";
   }, [marketTitle]);
   useEffect(() => {
     const cleanup = connect(),
@@ -175,7 +177,7 @@ export function App() {
   return (
     <WeeklyFeed><div className="app-shell"><Navigation searchButton={searchButton}/><div className="terminal" id="overview">
       <header className="topbar">
-        <a className="brand" href={explicitHome()} aria-label="World Markets Globe home">
+        <a className="brand" href={explicitHome()} aria-label="MarketAtlas home">
           <Brand />
         </a>
         <SiteLinks/>

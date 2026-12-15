@@ -27,6 +27,8 @@ import { demoQuote } from "./demo.js";
 
 const app = express(),
   clients = new Set<express.Response>();
+const dist = resolve(root, "client/dist");
+const built = existsSync(resolve(dist, "index.html"));
 function connectionLimit(name: string, fallback: number) {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
@@ -265,6 +267,11 @@ app.use(
 app.use(compression({
   filter: (req, res) => req.path !== "/api/events" && compression.filter(req, res),
 }));
+// Probe the process and entry page without using the public API quota.
+app.get("/healthz", (_, res) => {
+  const ready = !stopping && (built || process.env.NODE_ENV !== "production");
+  res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
+});
 app.use(
   "/api",
   (_req, res, next) => {
@@ -390,15 +397,19 @@ app.get("/login", (req, res) => {
   const market = req.query.market;
   res.redirect(302, typeof market === "string" && /^[a-z0-9_-]{1,80}$/i.test(market) ? "/?market=" + market : "/");
 });
-const dist = resolve(root, "client/dist");
-if (existsSync(dist)) {
+if (built) {
+  // Serve route-specific titles, social cards and canonical URLs before React loads.
+  app.get(["/heatmap", "/screener", "/compare", "/hours", "/calendar", "/watchlist", "/settings", "/status"], (req, res) => {
+    const page = req.path.slice(1).replace(/\/$/, "").toLowerCase();
+    res.sendFile(page + ".html", { root: dist, headers: { "Cache-Control": "no-cache" } });
+  });
   app.use("/assets", express.static(resolve(dist, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
   app.use(express.static(dist, {
     setHeaders: (res, path) => {
-      if (path.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+      if (path.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
     },
   }));
-  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html"), { headers: { "Cache-Control": "no-cache" } }));
+  app.get("/{*path}", (_, res) => res.status(404).sendFile(resolve(dist, "404.html"), { headers: { "Cache-Control": "no-cache" } }));
 }
 const port = Number(process.env.PORT || 4100),
   server = app.listen(port, process.env.HOST || "127.0.0.1", () => {

@@ -7,6 +7,6 @@ export function Brand() {
         <path d="M3 18h30M5 10q13 4 26 0M5 26q13-4 26 0"/>
       </g>
     </svg>
-    <span>World Markets</span>
+    <span>MarketAtlas</span>
   </>;
 }

@@ -107,7 +107,7 @@ test("navigate between pages, share a screen and open market details", async ({
   page,
 }) => {
   await page.goto(server.url + "/heatmap");
-  await expect(page).toHaveTitle("Heatmap · World Markets Globe");
+  await expect(page).toHaveTitle("Heatmap · MarketAtlas");
   await page.getByLabel("Show flags").check();
   await expect(page.locator(".heat-tile .flag").first()).toBeVisible();
   const withoutQuotes = page.getByLabel("Show markets without quotes");
@@ -142,7 +142,7 @@ test("navigate between pages, share a screen and open market details", async ({
   await page.getByRole("link", { name: "Nikkei 225", exact: true }).click();
   await expect(page).toHaveURL(/market=jpn/);
   await page.goBack();
-  await expect(page).toHaveTitle("Screener · World Markets Globe");
+  await expect(page).toHaveTitle("Screener · MarketAtlas");
   await page.keyboard.press("Escape");
   await page.locator("h1").click();
   await page.keyboard.press("g");
@@ -207,7 +207,7 @@ test("mobile pages and named watchlists persist across navigation", async ({
       .getByRole("dialog")
       .getByRole("link", { name: label, exact: true })
       .click();
-    await expect(page).toHaveTitle(label + " · World Markets Globe");
+    await expect(page).toHaveTitle(label + " · MarketAtlas");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
     if (label === "Calendar") {
       await page.getByLabel("My watchlist").check();

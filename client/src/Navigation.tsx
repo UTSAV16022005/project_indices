@@ -196,7 +196,7 @@ export function Navigation({ searchButton }: { searchButton: React.RefObject<HTM
         aria-label="Main navigation"
       >
         <div className="rail-brand">
-          <a href={explicitHome()} aria-label="World Markets Globe home">
+          <a href={explicitHome()} aria-label="MarketAtlas home">
             <Brand />
           </a>
           <button

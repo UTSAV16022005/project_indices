@@ -45,7 +45,7 @@ async function json(url: URL, headers: Record<string, string> = {}) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(8500),
     headers: {
-      "User-Agent": "WorldMarketsGlobe/1.0 (market visualization)",
+      "User-Agent": "MarketAtlas/1.0 (+https://marketatlas.online/)",
       ...headers,
     },
   });

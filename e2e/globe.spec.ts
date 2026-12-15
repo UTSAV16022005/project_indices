@@ -13,7 +13,8 @@ test("flat map identifies countries, restores the overview and shares historical
   }));
   await page.goto(server.url + "/?view=map");
   const canvas = page.getByLabel("Interactive world market map");
-  await expect(canvas).toBeVisible();
+  // The first map loads the same country geometry as the 3D globe on a cold start.
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".country-row").first()).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const view = mapTransform(box.width,box.height,{lat:14,lng:0,zoom:1});
@@ -30,8 +31,11 @@ test("flat map identifies countries, restores the overview and shares historical
   const top = page.locator(".country-row").first();
   await expect(top).toContainText("Japan");
   await expect(top).toContainText("+12.34%");
+  // The directory can render current quotes before the separate historical request completes.
+  const history = page.waitForResponse(response => response.url() === server.url + "/api/returns" && response.ok());
   await page.reload();
-  await expect(top).toContainText("+12.34%");
+  await history;
+  await expect(top).toContainText("+12.34%", { timeout: 30_000 });
   await page.getByRole("button",{name:"3D globe"}).click();
   await expect(page.getByLabel("Interactive world market globe")).toBeVisible({timeout:30000});
   await page.getByRole("button",{name:"World map",exact:true}).click();

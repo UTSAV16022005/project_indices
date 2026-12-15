@@ -1,4 +1,6 @@
-# World Markets Globe
+# MarketAtlas
+
+[Launch guide for marketatlas.online](docs/launch.md) · [Render preview configuration](render.yaml)
 
 [![CI](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml/badge.svg)](https://github.com/UTSAV16022005/project_indices/actions/workflows/ci.yml)
 
@@ -98,7 +100,7 @@ Copy `.env.example` to `.env` in the repository root to override defaults.
 | `SQLITE_PATH` | Persistent database path, relative to the repository root or absolute. Default is `server/data/markets.sqlite` |
 | `TRUST_PROXY` | Default `false`. Prefer trusted proxy IPs or CIDRs (comma separated). A hop count is supported on fixed-length paths; `true` means one hop. Restrict direct access to Express and configure the edge to overwrite forwarded headers. Rate limits use the resulting client IP. |
 | `MAX_SSE_CLIENTS` / `MAX_SSE_PER_IP` | Concurrent stream limits per server (1000) and per client IP (10) |
-| `PUBLIC_ORIGIN` | Build-time public HTTP(S) origin for absolute canonical and social preview URLs. Local builds use relative URLs. |
+| `PUBLIC_ORIGIN` | Build-time HTTP(S) origin for canonical links, share cards, robots.txt and the sitemap. Defaults to `https://marketatlas.online`. |
 | `CORS_ORIGIN` | Comma-separated browser origins allowed to read the API |
 | `MOCK_MODE` | Enable development fixtures. Requires `NODE_ENV=development` |
 | `TWELVE_DATA_KEY`, `FINNHUB_KEY`, `POLYGON_KEY` | Optional server-side failover credentials. Index coverage depends on the provider account and symbol mapping |
