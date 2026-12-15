@@ -16,11 +16,13 @@ const stored = (key: string, defaultValue: boolean) => {
     return defaultValue;
   }
 };
-type Pref = "light" | "accessible" | "night" | "follow" | "rotate";
+type Pref = "labels" | "light" | "accessible" | "night" | "follow" | "rotate" | "ticker";
 type State = {
   markets: Market[];
   demo: boolean;
   connected: boolean;
+  hasSnapshot: boolean;
+  loadFailed: boolean;
   seen: number;
   selected: string | null;
   untrackedCountry: string | null;
@@ -35,6 +37,8 @@ type State = {
   night: boolean;
   follow: boolean;
   rotate: boolean;
+  ticker: boolean;
+  labels: boolean;
   snapshot: (s: Snapshot) => void;
   select: (id: string | null, fly?: boolean) => void;
   setFilter: (f: Filter) => void;
@@ -58,6 +62,8 @@ export const useStore = create<State>((set, get) => ({
   markets: [],
   demo: false,
   connected: false,
+  hasSnapshot: false,
+  loadFailed: false,
   seen: 0,
   selected: initialSelected,
   untrackedCountry: initialCountry,
@@ -70,6 +76,8 @@ export const useStore = create<State>((set, get) => ({
   region: regions.find((r) => r === url.searchParams.get("region")) || null,
   search: url.searchParams.get("q") || "",
   light: stored("light", false),
+  labels: stored("labels", true),
+  ticker: stored("ticker", true),
   accessible: stored("accessible", false),
   night: stored("night", false),
   follow: stored("follow", false),
@@ -77,14 +85,16 @@ export const useStore = create<State>((set, get) => ({
     "rotate",
     !matchMedia("(prefers-reduced-motion: reduce)").matches,
   ),
-  snapshot: (s) => set({ markets: s.markets, demo: s.demo, seen: Date.now() }),
+  snapshot: (s) => set({
+    markets: s.markets, demo: s.demo, seen: Date.now(), hasSnapshot: true, loadFailed: false,
+  }),
   select: (id, fly = true) => {
     param("country", null);
     param("market", id);
     set({
       selected: id,
       untrackedCountry: null,
-      ...(fly ? { focus: id, focusSeq: get().focusSeq + 1 } : {}),
+      ...(!id ? { focus: null, focusSeq: get().focusSeq + 1 } : fly ? { focus: id, focusSeq: get().focusSeq + 1 } : {}),
     });
   },
   selectCountry: (iso) => {
@@ -108,7 +118,7 @@ export const useStore = create<State>((set, get) => ({
   },
   setRegion: (region) => {
     param("region", region);
-    set({ region });
+    set({ region, focus: null, overviewSeq: get().overviewSeq + 1 });
   },
   setSearch: (search) => {
     param("q", search || null);
@@ -132,7 +142,37 @@ export function matches(
     marketMatches(m, s.search)
   );
 }
+// Shared hosts can buffer or terminate long-running event streams.
+// On those deployments, reuse the same market snapshot without holding a worker open.
+function connectByPolling() {
+  const controller = new AbortController();
+  let timer: number | undefined;
+  async function refresh() {
+    try {
+      const response = await fetch("/api/markets", {
+        cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      });
+      if (!response.ok) throw Error();
+      const snapshot: Snapshot = await response.json();
+      if (controller.signal.aborted) return;
+      useStore.getState().snapshot(snapshot);
+      useStore.setState({ connected: true });
+    } catch {
+      if (!controller.signal.aborted)
+        useStore.setState({ connected: false, loadFailed: !useStore.getState().hasSnapshot });
+    }
+    if (!controller.signal.aborted) timer = window.setTimeout(refresh, 20_000);
+  }
+  void refresh();
+  return () => {
+    controller.abort();
+    window.clearTimeout(timer);
+  };
+}
+
 export function connect() {
+  if (document.documentElement.dataset.transport === "poll") return connectByPolling();
   const source = new EventSource("/api/events");
   let active = true;
   fetch("/api/markets")
@@ -141,9 +181,12 @@ export function connect() {
       return r.json();
     })
     .then((s) => {
-      if (active && !useStore.getState().seen) useStore.getState().snapshot(s);
+      // The stream can open and send heartbeats before it delivers any markets.
+      if (active && !useStore.getState().hasSnapshot) useStore.getState().snapshot(s);
     })
-    .catch(() => {});
+    .catch(() => {
+      if (active && !useStore.getState().hasSnapshot) useStore.setState({ loadFailed: true });
+    });
   source.addEventListener("snapshot", (e) =>
     useStore.getState().snapshot(JSON.parse(e.data)),
   );

@@ -5,4 +5,7 @@
 **/.env.*
 **/*.sqlite*
 .tmp
+tmp
+output
+docs/screenshots
 **/*.log

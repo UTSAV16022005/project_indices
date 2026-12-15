@@ -1,376 +1,257 @@
-import { memo, useState, useEffect, useRef } from "react";
-import { countries } from "./countries";
-import {
-  Globe2,
-  TrendingUp,
-  TrendingDown,
-  ArrowUpRight,
-  Clock3,
-  Sun,
-  Moon,
-  SlidersHorizontal,
-  Check,
-  Palette,
-  SunMoon,
-  Rotate3D,
-  TriangleAlert,
-  Clock4,
-  Orbit,
-} from "lucide-react";
-import { useStore, connect } from "./state";
-import { Globe } from "./Globe";
-import { Directory } from "./Directory";
-import { Timeline } from "./Timeline";
-import { shortName, signed } from "./format";
-import { motion, useReducedMotion } from "framer-motion";
-const MarketGlobe = memo(Globe),
-  MarketDirectory = memo(Directory),
-  SessionTimeline = memo(Timeline);
-const Tape = memo(function Tape() {
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, Moon, Settings2, Sun, Search, Clock3, ChevronLeft, ChevronRight } from "lucide-react";
+import type { Market } from "../../shared/types";
+import { connect, useStore } from "./state";
+import { Navigation, SiteLinks, path, pageTitle } from "./Navigation";
+import { DataPages } from "./DataPages";
+import "./pages.css";
+import {bindPreferences,explicitHome} from "./preferences";
+import { countdown, direction, number, shortName, signed, flagCode } from "./format";
+import { marketSummary } from "./marketSummary";
+import { Workspace } from "./Workspace";
+
+import { Brand } from "./Brand";
+import { WeeklyFeed, SessionTrend } from "./WeeklyTrend";
+import { useResource } from "./Page";
+import { majorIndices as priority, type TickerTrends } from "../../shared/ticker";
+import { regionStyle } from "./marketVisual";
+
+const Desk = memo(Workspace);
+const Tape = memo(function Tape({ lastClose }: { lastClose: boolean }) {
   const markets = useStore((s) => s.markets),
     select = useStore((s) => s.select);
-  const ref = useRef<HTMLDivElement>(null);
-  // Keyboard and reduced-motion users can scroll the complete tape horizontally.
-  const arranged = markets.filter(m => m.quote).sort((a, b) => {
-    const rank = (id: string) => {
-      const p = ["usa", "gbr", "deu", "jpn", "ind", "hkg", "aus"].indexOf(id);
-      return p < 0 ? 8 : p;
-    };
-    return rank(a.id) - rank(b.id);
-  });
+  const rank = (m: Market) => (priority.includes(m.id) ? priority.indexOf(m.id) : priority.length);
+  const quoted = markets.filter((m) => m.quote).sort((a, b) => rank(a) - rank(b));
+  const { data: trends } = useResource<TickerTrends>("/api/ticker-trends", 60000);
+  const tape = useRef<HTMLDivElement>(null);
+  const [pageSize, resize] = useState(5);
+  const tickers = quoted.slice(0, 10);
+  function advance(step: number) {
+    const el = tape.current;
+    if (!el) return;
+    const width = el.clientWidth / pageSize;
+    const end = Math.max(0, el.scrollWidth - el.clientWidth);
+    const x = el.scrollLeft;
+    const left = step > 0 && x >= end - 2 ? 0 : step < 0 && x < 2 ? end : x + step * width;
+    el.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+  useEffect(() => {
+    const el = tape.current;
+    if (!el) return;
+    const watcher = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      resize(w < 600 ? 2 : Math.max(3, Math.floor(w / 260)));
+    });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, []);
+  useEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !reduced.matches && !tape.current?.parentElement?.matches(":hover,:focus-within")) advance(1);
+    }, 8500);
+    return () => window.clearInterval(timer);
+  }, [pageSize]);
   return (
-    <div className="tape" ref={ref} aria-label="Index ticker tape" tabIndex={0}>
-      <div className="tape-flow">
-        {[0, 1].map((copy) => (
-          <div key={copy} className="tape-group" aria-hidden={copy === 1}>
-            {arranged.map((m) => (
-              <button
-                key={m.id}
-                tabIndex={copy ? -1 : 0}
-                onClick={() => select(m.id)}
-              >
-                <b>{shortName(m)}</b>
-                <span
-                  className={m.quote && m.quote.percent < 0 ? "down" : "up"}
-                >
-                  {m.quote
-                    ? (m.quote.percent >= 0 ? "▴ " : "▾ ") +
-                      signed(m.quote.percent) +
-                      "%"
-                    : "—"}
-                </span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
+    <div className="market-ribbon">
+      {tickers.length > pageSize && <button className="tape-arrow" onClick={() => advance(-1)} aria-label="Previous indices"><ChevronLeft size={16}/></button>}
+    <div ref={tape} className="tape" aria-label="Index ticker tape" tabIndex={0}>
+      {quoted.length ? (
+        tickers.map((m) => (
+          <button key={m.id} style={{...regionStyle(m), flexBasis: (100 / Math.min(pageSize, tickers.length))+"%"}} onClick={() => path === "/" ? select(m.id) : location.assign("/?market="+m.id)} title={m.indexName}>
+            <b>{flagCode[m.country] && <img src={"/flags/" + flagCode[m.country] + ".svg"} alt=""/>}{shortName(m)} <span className="ticker-country">({m.name})</span><span className="ticker-iso" aria-label={m.name}>({m.country})</span></b>
+            {trends?.[m.id]?.sessionDate === m.quote!.sessionDate && <SessionTrend levels={trends[m.id].levels} change={m.quote!.percent} />}
+            <span className="ticker-values"><span className="num">{number(m.quote!.level)}</span>
+            <span className={"num " + direction(m.quote!.percent)}>
+              {signed(m.quote!.percent)}%
+            </span></span>
+          </button>
+        ))
+      ) : (
+        <span className="ticker-empty">
+          {markets.length ? "No index quotes available" : "Loading index quotes…"}
+        </span>
+      )}
+      {lastClose && <span className="sr-only">Last reported prices</span>}
+    </div>
+    {tickers.length > pageSize && <button className="tape-arrow" onClick={() => advance(1)} aria-label="Next indices"><ChevronRight size={16}/></button>}
     </div>
   );
 });
+
+function Settings() {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="settings" ref={menu}>
+      <button
+        className="icon"
+        aria-label="Display settings"
+        aria-expanded={open}
+        title="Display settings"
+        ref={trigger}
+        onClick={() => setOpen(!open)}
+      >
+        <Settings2 size={16} />
+      </button>
+      {open && (
+        <div className="popover settings-menu">
+          <strong>Display settings</strong>
+          {(
+            [
+              ["ticker", "Show index ticker"],
+              ["accessible", "Blue/orange price colours"],
+              ["night", "Day / night shadow"],
+              ["follow", "Follow the sun"],
+              ["rotate", "Idle rotation"],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} aria-pressed={s[key]} onClick={() => s.toggle(key)}>
+              {label}
+              <span className="check">{s[key] && <Check size={13} />}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+const RoutedPages = memo(DataPages);
 export function App() {
   const s = useStore(),
-    [now, setNow] = useState(Date.now()),
-    [settings, setSettings] = useState(false),
-    [section, setSection] = useState(
-      location.hash === "#timeline" ? "timeline" : "overview",
-    );
-  const settingsRef = useRef<HTMLDivElement>(null),
-    mounted = useRef(Date.now()),
-    reduce = useReducedMotion();
-  const marketTitle = s.markets.find(m => m.id === s.selected)?.indexName;
+    [now, setNow] = useState(Date.now);
+  useEffect(bindPreferences,[]);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(now);
+  const minute = Math.floor(now / 60000) * 60000;
+  const summary = useMemo(() => marketSummary(s.markets, minute), [s.markets, minute]);
+  const marketTitle = s.markets.find((m) => m.id === s.selected)?.indexName;
   useEffect(() => {
-    document.title = "World Markets Globe · " + (marketTitle || "Market overview");
+    document.title = path === "/" && !marketTitle
+      ? "MarketAtlas · Global stock markets and exchange hours"
+      : (path === "/" ? marketTitle : pageTitle) + " · MarketAtlas";
   }, [marketTitle]);
   useEffect(() => {
     const cleanup = connect(),
       timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
-      clearInterval(timer);
       cleanup();
+      clearInterval(timer);
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = s.light ? "light" : "dark";
-    document.documentElement.dataset.palette = s.accessible
-      ? "accessible"
-      : "standard";
+    document.documentElement.dataset.palette = s.accessible ? "accessible" : "standard";
     document
       .querySelector("meta[name=theme-color]")
-      ?.setAttribute("content", s.light ? "#f5f6f6" : "#0b0d10");
+      ?.setAttribute(
+        "content",
+        getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+      );
   }, [s.light, s.accessible]);
-  useEffect(() => {
-    if (!settings) return;
-    const click = (e: PointerEvent) => {
-      if (!settingsRef.current?.contains(e.target as Node)) setSettings(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSettings(false);
-    };
-    window.addEventListener("pointerdown", click);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("pointerdown", click);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [settings]);
-  useEffect(() => {
-    const el = document.getElementById("timeline");
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && e.boundingClientRect.top < innerHeight * 0.6)
-          setSection("timeline");
-        else setSection("overview");
-      },
-      { threshold: [0, 0.25, 0.65] },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const live = s.markets.filter((m) => m.status === "LIVE"),
-    up = live.filter(
-      (m) =>
-        m.quote &&
-        m.quote.sessionDate ===
-          new Intl.DateTimeFormat("en-CA", {
-            timeZone: m.timezone,
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-          }).format(now) &&
-        m.quote.percent > 0,
-    ).length;
-  const down = live.filter(
-    (m) =>
-      m.quote &&
-      m.quote.sessionDate ===
-        new Intl.DateTimeFormat("en-CA", {
-          timeZone: m.timezone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(now) &&
-      m.quote.percent < 0,
-  ).length;
-  const stale =
-      (!s.connected && (!!s.seen || now - mounted.current > 45000)) ||
-      (s.connected && now - s.seen > 45000),
-    issues = s.markets.filter((m) => m.feedIssue).length;
+  const stale = !s.connected
+    ? Boolean(s.seen || now - mounted.current > 45000)
+    : now - s.seen > 45000;
+  const issues = s.markets.filter((m) => m.feedIssue && !m.quote).length;
+  const staleCount = s.markets.filter((m) => m.quality === "Stale").length;
   return (
-    <>
-      <header id="overview" className="topbar">
-        <div className="navbar">
-          <a
-            href="#overview"
-            className="brand"
-            aria-label="World Markets Globe home"
-          >
-            <img alt="" src="/globe.svg" />
-            <span>
-              World Markets <b>Globe</b>
-            </span>
-          </a>
-          <nav>
-            <a
-              className={section === "overview" ? "on" : ""}
-              href="#overview"
-              onClick={() => setSection("overview")}
-            >
-              Overview
-            </a>
-            <a
-              className={section === "timeline" ? "on" : ""}
-              href="#timeline"
-              onClick={() => setSection("timeline")}
-            >
-              Timeline
-            </a>
-          </nav>
-          <div className="nav-right">
-            <span className="delay-label">
-              <Clock4 size={12} />
-              {s.demo ? "Demo data" : "Delayed & closing prices"}
-            </span>
-            <span
-              className={"connected " + (s.connected && !stale ? "on" : "")}
-            >
-              <i />
-              {stale
-                ? "Reconnecting"
-                : s.connected
-                  ? "Connected"
-                  : "Connecting"}
-            </span>
-            <span className="nav-divider" />
-            <button
-              className="nav-icon"
-              title={s.light ? "Dark theme" : "Light theme"}
-              aria-label={s.light ? "Dark theme" : "Light theme"}
-              onClick={() => s.toggle("light")}
-            >
-              {s.light ? <Moon /> : <Sun />}
-            </button>
-            <div className="settings" ref={settingsRef}>
-              <button
-                className={"nav-icon " + (settings ? "active" : "")}
-                aria-label="Display settings"
-                title="Display settings"
-                aria-expanded={settings}
-                onClick={() => setSettings(!settings)}
-              >
-                <SlidersHorizontal />
-              </button>
-              {settings && (
-                <div className="popover settings-menu">
-                  <div className="menu-title">Display settings</div>
-                  {(
-                    [
-                      ["accessible", "Colour-blind palette", Palette],
-                      ["night", "Day / night shadow", SunMoon],
-                      ["follow", "Follow the sun", Orbit],
-                      ["rotate", "Idle rotation", Rotate3D],
-                    ] as const
-                  ).map(([k, txt, Icon]) => (
-                    <button
-                      key={k}
-                      aria-pressed={s[k]}
-                      onClick={() => s.toggle(k)}
-                    >
-                      <Icon size={16} />
-                      {txt}
-                      <span className={"toggle " + (s[k] ? "on" : "")}>
-                        {s[k] && <Check size={10} />}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+    <WeeklyFeed><div className="app-shell"><Navigation searchButton={searchButton}/><div className="terminal" id="overview">
+      <header className="topbar">
+        <a className="brand" href={explicitHome()} aria-label="MarketAtlas home">
+          <Brand />
+        </a>
+        <SiteLinks/>
+        <button className="command-trigger" aria-label="Find a page or market" onClick={() => searchButton.current?.click()}>
+          <Search size={17}/><span>Search markets and tools</span><kbd>Ctrl K</kbd>
+        </button>
+        <div className="nav-right">
+          <button className="icon" title={s.light ? "Dark theme" : "Light theme"}
+            aria-label={s.light ? "Dark theme" : "Light theme"} onClick={() => s.toggle("light")}>
+            {s.light ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
+          <Settings />
         </div>
       </header>
-      <Tape />
-      <main>
-        <div className="page-heading">
-          <div>
-            <div className="eyebrow">
-              <span className="monitor-light" />
-              GLOBAL EQUITIES
-            </div>
-            <h1>World market <em>atlas</em></h1>
-          </div>
-          <div className="page-clock">
-            <div>
-              <Clock3 size={15} />
-              <b>
-                {new Date(now).toLocaleTimeString("en-GB", {
-                  timeZone: "UTC",
-                  hour12: false,
-                })}
-              </b>
-              <span>UTC</span>
-            </div>
-            <small>
-              {new Date(now).toLocaleDateString("en-GB", {
-                weekday: "long",
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-                timeZone: "UTC",
-              })}
-            </small>
-          </div>
+      {s.ticker && <Tape lastClose={summary.lastClose} />}
+      {path === "/" && <div className="overview-bar">
+        <div className="overview-title">
+          <h1>Market overview</h1>
+          <time>{new Date(now).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short", timeZone:"UTC"})}</time>
         </div>
-        {s.demo && (
-          <div className="warning">DEMO DATA · Development fixtures</div>
+      <div className="status-bar" aria-label="Market session summary">
+
+        <button aria-label="Show live countries" title={summary.lastClose ? "No tracked sessions open" : "Show open markets"} onClick={() => path === "/" ? s.showCountries("Live") : location.assign("/?status=Live")}>
+          <i aria-hidden="true" className={summary.live ? "open-dot" : "closed-dot"} />
+          {summary.lastClose
+            ? "Last close"
+            : summary.live
+              ? summary.live + (summary.live === 1 ? " market open" : " markets open")
+              : s.markets.length
+                ? "Hours unavailable"
+                : "Loading sessions…"}
+        </button>
+        {s.markets.length > 0 && (
+          <span className="breadth"
+            title={
+              summary.lastClose
+                ? "Share of quoted indices with a positive last change"
+                : "Share of open indices with a positive change and a current-session quote"
+            }
+          >
+            {summary.breadth !== null && <i aria-hidden="true" className="breadth-meter">
+              <i style={{width: summary.breadth + "%"}}/>
+              <i style={{width: summary.downShare + "%"}}/>
+            </i>}
+            {summary.breadth === null
+              ? "Breadth unavailable"
+              : summary.breadth + (summary.lastClose ? "% up at close" : "% up among open quotes")}
+          </span>
         )}
-        {(stale || issues > 0) && (
-          <div className="warning" role="status">
-            <TriangleAlert size={15} />
-            {stale
-              ? "Stale data · Connection interrupted. Showing the last received prices."
-              : "Stale data · " +
-                issues +
-                " " +
-                (issues === 1 ? "feed is" : "feeds are") +
-                " awaiting a fresh quote."}
-          </div>
+        {summary.next && (
+          <button className="next-session" title={summary.next.exchange + " · " + countdown(summary.next, minute)} onClick={() => path === "/" ? s.select(summary.next.id) : location.assign("/?market="+summary.next.id)}>
+            <Clock3 size={14}/><span className="next-exchange">{summary.next.exchange}</span>{" "}
+            {countdown(summary.next, minute).toLowerCase()}
+          </button>
         )}
-        <div className="summary">
-          {[
-            {
-              label: "All countries & areas",
-              value: countries.length,
-              note: s.markets.length ? new Set(s.markets.map(m => m.country)).size + " with market records" : "Browse the world",
-              Icon: Globe2,
-              tone: "neutral",
-            },
-            {
-              label: "Live countries",
-              value: new Set(live.map(m => m.country)).size,
-              note: live.length + (live.length === 1 ? " open listing" : " open listings"),
-              Icon: ArrowUpRight,
-              tone: "mint",
-            },
-            {
-              label: "Advancing",
-              value: up,
-              note: "among live indices",
-              Icon: TrendingUp,
-              tone: "up",
-            },
-            {
-              label: "Declining",
-              value: down,
-              note: "among live indices",
-              Icon: TrendingDown,
-              tone: "down",
-            },
-          ].map(({ label, value, note, Icon, tone }) => {
-            const content = <>
-              <span className="stat-top">
-                <span>{label}</span>
-                <Icon size={16} />
-              </span>
-              <span className="stat-data">
-                <strong>
-                  {tone === "neutral" || s.markets.length ? String(value).padStart(2, "0") : "—"}
-                </strong>
-                <small>{note}</small>
-              </span>
-            </>;
-            if (tone === "mint" || tone === "neutral") return (
-              <button key={label} className={"stat stat-" + tone} aria-label={tone === "mint" ? "Show live countries" : "Show all countries"}
-                aria-controls="market-directory" onClick={() => {
-                  s.showCountries(tone === "mint" ? "Live" : "All");
-                  requestAnimationFrame(() => {
-                    const directory = document.getElementById("market-directory");
-                    directory?.focus({ preventScroll: true });
-                    directory?.scrollIntoView({ block: "nearest", behavior: reduce ? "instant" : "smooth" });
-                  });
-                }}>{content}</button>
-            );
-            return <div key={label} className={"stat stat-" + tone}>{content}</div>;
-          })}
-        </div>
-        <motion.div
-          className="workspace"
-          initial={{ opacity: reduce ? 1 : 0.65 }}
-          animate={{ opacity: 1 }}
-        >
-          <MarketGlobe />
-          <MarketDirectory now={Math.floor(now / 60000) * 60000} />
-        </motion.div>
-        <div className="section-gap" />
-        <SessionTimeline now={Math.floor(now / 15000) * 15000} />
-      </main>
-      <footer>
-        <span>
-          <img src="/globe.svg" alt="" />
-          World Markets Globe
+      </div>
+      </div>}
+      {path === "/" ? <Desk now={minute} lastClose={summary.lastClose} /> : <RoutedPages now={minute}/>}
+      <footer className="footbar">
+        {path !== "/" && !!summary.live && <a className="quick-open" aria-label="Show live countries" href="/?status=Live"><i className="open-dot"/>{summary.live} open</a>}
+        <a className="feed-status" href="/status">{s.demo ? "Demo data" : "Delayed & closing prices"}</a>
+        <span role="status">
+          {stale ? "Reconnecting · prices may be stale" : s.connected ? "Connected" : "Connecting"}
+          {issues > 0 && " · " + issues + " feeds pending"}
+          {staleCount > 0 && " · " + staleCount + " stale"}
         </span>
-        <p>Data may be delayed. For information only, not financial advice. <a href="/privacy-and-data/">Privacy and data</a></p>
+        {s.markets.length > 0 && <a className="quote-coverage" href="/status">
+          {s.markets.filter(m => m.quote).length} of {s.markets.length} quoted <ChevronRight size={13}/>
+        </a>}
+          <span className="current-day">{new Date(now).toLocaleDateString("en-GB", {weekday:"short",day:"numeric",month:"short", timeZone:"UTC"})}</span>
+          <time className="utc">{new Date(now).toISOString().slice(11, 19)} UTC</time>
+
+        <a href="/privacy-and-data/">Privacy and data</a>
       </footer>
-    </>
+    </div></div></WeeklyFeed>
   );
 }

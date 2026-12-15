@@ -3,16 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0d10">
+  <meta name="theme-color" content="#0b0e14">
   <link rel="icon" href="/globe.svg">
-  <title>Privacy and data · World Markets Globe</title>
+  <!--site-head-->
+  <link rel="stylesheet" href="/src/tokens.css">
+  <script type="module" src="/src/pageTheme.ts"></script>
   <style>
-    :root { color-scheme: dark; background: #0b0d10; color: #e7eded; font: 1.05rem/1.65 system-ui,sans-serif }
-    main { max-width: 44rem; margin: auto; padding: 3rem 1.25rem 5rem }
-    h1,h2 { line-height: 1.2 } h2 { margin-top: 2rem } a { color: #80dfc2 }
+    :root { background: var(--bg); color: var(--text); font: 14px/1.65 var(--font) }
+    body { margin:0 }
+    header { background:var(--surface); border-bottom:1px solid var(--line); padding:14px 24px }
+    header a { display:inline-flex; gap:10px; align-items:center; font-weight:700; font-size:16px; text-decoration:none; letter-spacing:-.04em }
+    main { max-width: 48rem; margin: auto; padding: 2rem 1.25rem 5rem }
+    h1 { font-size:2.2rem; letter-spacing:-.04em }
+    h2 { border-top:1px solid var(--line); padding-top:1.5rem; letter-spacing:-.03em }
+    p { color:var(--secondary) }
+    h1,h2 { line-height: 1.2 } h2 { margin-top: 2rem } a { color: var(--secondary) } a:focus-visible { outline: 2px solid var(--accent) }
   </style>
 </head>
 <body>
+  <header><a href="/"><img src="/globe.svg" width="28" height="28" alt="">MarketAtlas</a></header>
   <main>
     <nav><a href="/">Return to the globe</a></nav>
     <h1>Privacy and data</h1>
@@ -21,11 +30,12 @@
     <p>For information only, not financial advice.</p>
     <h2>Market sources</h2>
     <p>Index quotes and history come from Yahoo Finance and, where configured, Twelve Data, Finnhub and Polygon. Trading Economics supplies indicative benchmarks. Licensed MSCI series supply daily index levels when enabled.</p>
+    <p>Daily histories also come from national exchanges, <a href="https://afx.kwayisi.org/">African Xchanges</a>, <a href="https://www.ksestocks.com/MarketSummary">KSEStocks</a> and <a href="https://www.sharesansar.com/index-history-data">ShareSansar</a>. Data status lists the source and session date for each quote.</p>
     <p>Closing data also comes from Nasdaq Baltic, BRVM, BVMAC, the Eastern Caribbean Securities Exchange, the Colombo Stock Exchange, the Arab Federation of Capital Markets and Moscow Exchange. Exchange schedules use published calendars and venue notices. Data access and redistribution depend on the source's terms.</p>
     <h2>Geography and flags</h2>
-    <p>The globe uses <a href="https://www.naturalearthdata.com/">Natural Earth</a> public-domain map geometry and <a href="https://unstats.un.org/unsd/methodology/m49/">UN country and area codes</a>. Flags are from flag-icons by Panayiotis Lipiridis and contributors under their <a href="/flags/LICENSE" download>MIT license</a>.</p>
+    <p>The globe uses <a href="https://www.naturalearthdata.com/">Natural Earth</a> public-domain map geometry and <a href="https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/">shaded relief</a> and <a href="https://unstats.un.org/unsd/methodology/m49/">UN country and area codes</a>. Flags are from flag-icons by Panayiotis Lipiridis and contributors under their <a href="/flags/LICENSE" download>MIT license</a>.</p>
     <h2>What the app stores</h2>
-    <p>Display preferences stay in your browser's local storage. You can clear them through your browser's site settings. The current selection and filters appear in the URL and travel with a shared link.</p>
+    <p>Watchlists and preferences stay in this browser. Clearing site data removes them. The current market and filters appear in the URL and travel with a shared link.</p>
     <p>The server uses your IP address to limit requests and concurrent streams. It stores market observations in SQLite and contacts data providers on the server. Hosting and proxy operators may keep access logs under their own policies.</p>
   </main>
 </body>

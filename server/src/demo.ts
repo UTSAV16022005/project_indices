@@ -7,7 +7,7 @@ export function demoQuote(
   m: MarketConfig,
   now = DateTime.utc(),
 ): { quote: Quote; points: Point[] } {
-  const seed = Array.from(m.symbol).reduce(
+  const seed = Array.from(m.symbol || m.id).reduce(
     (v, c) => (v * 31 + c.charCodeAt(0)) >>> 0,
     7,
   );

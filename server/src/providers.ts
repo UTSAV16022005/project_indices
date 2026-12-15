@@ -1,4 +1,5 @@
 import { closingProvider } from "./closing-feeds.js";
+import { publishedProvider } from "./published-closes.js";
 import { providerSuccess, providerFailure } from "./provider-health.js";
 import YahooFinance from "yahoo-finance2";
 import { DateTime } from "luxon";
@@ -33,6 +34,7 @@ export const pointSchema = z.object({
 export type Observation = {
   quote: Quote;
   points: Point[];
+  closes?: { day: string; close: number }[];
   marketState?: string;
 };
 export interface Provider {
@@ -43,7 +45,7 @@ async function json(url: URL, headers: Record<string, string> = {}) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(8500),
     headers: {
-      "User-Agent": "WorldMarketsGlobe/1.0 (market visualization)",
+      "User-Agent": "MarketAtlas/1.0 (+https://github.com/UTSAV16022005/project_indices)",
       ...headers,
     },
   });
@@ -191,11 +193,16 @@ async function chart(m: MarketConfig, range: string, interval: string) {
     }),
   };
 }
+// Request a longer daily series once per symbol per process. Subsequent
+// refreshes keep the smaller window used to calculate the daily change.
+const loadedHistory = new Set<string>();
 export const yahooChart: Provider = {
   name: "Yahoo chart",
   async read(m) {
     const [daily, five] = await Promise.all([
-      chart(m, "1mo", "1d"),
+      loadedHistory.has(m.id)
+        ? chart(m, "1mo", "1d")
+        : chart(m, "1y", "1d").catch(() => chart(m, "1mo", "1d")),
       chart(m, "5d", "5m"),
     ]);
     const meta = five.meta;
@@ -248,7 +255,12 @@ export const yahooChart: Provider = {
       "Yahoo Finance",
     );
     if (points.at(-1)?.t === asOf) points.pop();
-    return { ...result, points: [...points, ...result.points] };
+    const closes = daily.rows
+      .filter(p => p.day && p.day < date && Number.isFinite(p.v) &&
+        (!m.restrictToSessions || sessionsFor(m, DateTime.fromMillis(p.t, { zone: m.timezone })).length))
+      .map(p => ({ day: p.day, close: p.v }));
+    if (closes.length) loadedHistory.add(m.id);
+    return { ...result, closes, points: [...points, ...result.points] };
   },
 };
 const numeric = z
@@ -390,6 +402,8 @@ export function alternates(m: MarketConfig): Provider[] {
 }
 
 export function providersFor(m: MarketConfig): Provider[] {
+  const published = publishedProvider(m);
   const closing = closingProvider(m);
-  return [...(m.symbol ? [yahooChart] : []), ...alternates(m), ...(closing ? [closing] : [])];
+  return [...(m.symbol ? [yahooChart] : []), ...alternates(m),
+    ...(published ? [published] : []), ...(closing ? [closing] : [])];
 }

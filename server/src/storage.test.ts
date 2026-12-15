@@ -19,7 +19,13 @@ test("SQLite restores the persisted quote and session points in a fresh process"
   };
   const obs = { quote, points: [{ t: Date.parse(quote.asOf), v: quote.level }] };
   run(`import { persist, closeDb } from "./server/src/storage.ts";
-    persist("fixture", ${JSON.stringify(obs)}); closeDb();`);
+    persist("fixture", { ...${JSON.stringify(obs)}, closes: [
+      {day:"2026-11-19", close:100}, {day:"2026-11-19", close:101},
+      {day:"2026-11-20", close:999}, {day:"2026-11-21", close:999}
+    ] }); closeDb();`);
+  const bars = run(`import { dailyBars, closeDb } from "./server/src/storage.ts";
+    console.log(JSON.stringify(dailyBars("fixture","2026-11-01","2026-12-01"))); closeDb();`);
+  assert.deepEqual(JSON.parse(bars), [{day:"2026-11-19", close:101}, {day:"2026-11-20", close:102}]);
   const recovered = run(`import { cache, history, closeDb } from "./server/src/storage.ts";
     const quote = cache.get("fixture");
     console.log(JSON.stringify({quote, points: history("fixture", quote.sessionDate)})); closeDb();`);

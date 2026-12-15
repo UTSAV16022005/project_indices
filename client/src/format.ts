@@ -1,10 +1,13 @@
 import type { Market } from "../../shared/types";
+let priceLocale = typeof localStorage !== "undefined" ? localStorage.getItem("wmg.numberFormat") || "en-US" : "en-US";
+export function setPriceLocale(value:string){priceLocale=value;}
+export const direction = (n: number) => n > 0 ? "up" : n < 0 ? "down" : "flat";
 export const signed = (n: number, digits = 2) =>
-  (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(digits);
+  (n >= 0 ? "+" : "−") + Math.abs(n).toLocaleString(priceLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const number = (n: number | null | undefined) =>
   n == null
     ? "—"
-    : n.toLocaleString("en-US", {
+    : n.toLocaleString(priceLocale, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });

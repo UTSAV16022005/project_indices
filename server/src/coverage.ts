@@ -3,6 +3,7 @@ import calendars from "./coverage-calendars.json" with { type: "json" };
 import { east } from "./coverage.east.js";
 import { west } from "./coverage.west.js";
 import { closingProvider } from "./closing-feeds.js";
+import { publishedProvider } from "./published-closes.js";
 import msci from "./country-series.json" with { type: "json" };
 
 export type CoverageRow = [string, string, string, string, string, number, number, Region, string, string?];
@@ -23,6 +24,6 @@ export function expandedMarkets(): MarketConfig[] {
       ...primary, id: primary.id + "-msci", indexName: series.name,
       symbol: series.yahoo, msciCode: series.code, msciCurrency: series.currency,
     };
-    return closingProvider(primary) ? [primary, alternate] : [alternate, primary];
+    return publishedProvider(primary) || closingProvider(primary) ? [primary, alternate] : [alternate, primary];
   });
 }

@@ -34,17 +34,19 @@ test("the credentialed index feed uses the country's exact benchmark and rejects
     assert.equal(decodeURIComponent(url.pathname), "/markets/historical/TEST:IND");
     return Response.json([
       { Symbol: "TEST:IND", Date: "2026-02-25T00:00:00", Close: 100 },
-      { Symbol: "TEST:IND", Date: "2026-02-26T00:00:00", Close: 102 },
+      { Symbol: "TEST:IND", Date: "26/02/2026", Close: 102 },
       { Symbol: "OTHER:IND", Date: "2026-02-27T00:00:00", Close: 1500 },
     ]);
   });
   const { quote } = await closingProvider(m)!.read(m);
+  assert.equal(quote.sessionDate, "2026-02-26");
   assert.equal(quote.level, 102);
   assert.equal(quote.source, "Trading Economics (indicative)");
 });
 
 test("chart failover uses the previous distinct session and tolerates zero optional OHLC fields", async (t) => {
   t.mock.method(globalThis, "fetch", async (url: URL) => {
+    if (url.searchParams.get("range") === "1y") return new Response(null, { status: 503 });
     const daily = url.searchParams.get("interval") === "1d";
     return Response.json({
       chart: {
@@ -76,7 +78,8 @@ test("chart failover uses the previous distinct session and tolerates zero optio
       },
     });
   });
-  const { quote, points } = await yahooChart.read(market);
+  const { quote, points, closes } = await yahooChart.read(market);
+  assert.deepEqual(closes, [{ day: "2026-11-19", close: 100 }]);
   assert.equal(quote.previousClose, 100);
   assert.ok(Math.abs(quote.percent - 20) < 0.0001);
   assert.equal(quote.sessionDate, "2026-11-20");

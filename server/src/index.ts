@@ -1,5 +1,6 @@
 import { demo, root } from "./env.js";
 import express from "express";
+import { majorIndices, type TickerTrends } from "../../shared/ticker.js";
 import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
@@ -16,7 +17,7 @@ import type {
 } from "../../shared/types.js";
 import { markets } from "./markets.config.js";
 import { expectedSession, hours } from "./hours.js";
-import { cache, history, persist, seed, closeDb } from "./storage.js";
+import { cache, history, persist, seed, closeDb, periodReturns, dailyBars, weeklyCloses } from "./storage.js";
 import {
   batchQuotes,
   providersFor,
@@ -26,6 +27,8 @@ import { demoQuote } from "./demo.js";
 
 const app = express(),
   clients = new Set<express.Response>();
+const dist = resolve(root, "client/dist");
+const built = existsSync(resolve(dist, "index.html"));
 function connectionLimit(name: string, fallback: number) {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
@@ -75,6 +78,8 @@ function market(m: MarketConfig, now = DateTime.utc()): Market {
   return {
     ...m,
     ...schedule,
+    quality: !q ? undefined : stale ? "Stale" : demo || q.source.toLowerCase().includes("indicative") ? "Indicative"
+      : q.frequency === "eod" ? "Closing price" : q.delayed || schedule.status !== "LIVE" ? "Delayed" : "Live",
     feedAvailable: enabled(m),
     quote: q,
     lastChecked: checked.get(m.id) || null,
@@ -101,9 +106,10 @@ function broadcast(name: string, data: unknown) {
   for (const c of clients) writeEvent(c, frame);
 }
 const hashes = new Map<string, string>();
-function pushChanges() {
+function pushChanges(updated: MarketConfig[] = markets) {
+  if (!clients.size) return;
   const changes = [];
-  for (const cfg of markets) {
+  for (const cfg of updated) {
     const m = market(cfg);
     const fields = {
       id: m.id,
@@ -113,6 +119,7 @@ function pushChanges() {
       timeline: m.timeline,
       quote: m.quote,
       feedIssue: m.feedIssue,
+      quality: m.quality,
     };
     const hash = JSON.stringify(fields);
     if (hashes.get(m.id) !== hash) {
@@ -122,7 +129,7 @@ function pushChanges() {
   }
   if (changes.length) broadcast("changes", { markets: changes });
 }
-async function read(m: MarketConfig, batched: Observation | undefined) {
+async function read(m: MarketConfig, batched: Observation | undefined): Promise<Observation> {
   if (demo) return demoQuote(m);
   const prev = cache.get(m.id);
   const now = DateTime.utc(),
@@ -132,7 +139,7 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
     batched &&
     !outdated(m, batched.quote, now, live) &&
     prev?.sessionDate === batched.quote.sessionDate &&
-    history(m.id, prev.sessionDate).length > 1 &&
+    history(m.id, prev.sessionDate).length > 1 && checked.has(m.id) &&
     !m.restrictToSessions
   )
     return batched;
@@ -149,7 +156,9 @@ async function read(m: MarketConfig, batched: Observation | undefined) {
         Date.parse(candidate.quote.asOf) >= Date.parse(newest.quote.asOf)
       )
         newest = candidate;
-      if (!outdated(m, newest.quote, now, live)) return newest;
+      if (!outdated(m, newest.quote, now, live)) {
+        return newest === batched && obs.closes ? { ...newest, closes: obs.closes } : newest;
+      }
     } catch (error) {
       providerFailure(provider.name, m.id, error);
     }
@@ -187,6 +196,7 @@ async function poll() {
               prior.asOf !== obs.quote.asOf ||
               prior.level !== obs.quote.level ||
               prior.previousClose !== obs.quote.previousClose ||
+              obs.closes?.length ||
               obs.points.length > 1
             )
               persist(m.id, obs);
@@ -218,7 +228,7 @@ async function poll() {
           }
         }),
       );
-      if (!stopping) pushChanges();
+      if (!stopping) pushChanges(batch.slice(i, i + 4));
     }
     log.info({ event: "poll", markets: batch.length, failed, demo });
   } finally {
@@ -257,6 +267,11 @@ app.use(
 app.use(compression({
   filter: (req, res) => req.path !== "/api/events" && compression.filter(req, res),
 }));
+// Probe the process and entry page without using the public API quota.
+app.get("/healthz", (_, res) => {
+  const ready = !stopping && (built || process.env.NODE_ENV !== "production");
+  res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
+});
 app.use(
   "/api",
   (_req, res, next) => {
@@ -270,7 +285,39 @@ app.use(
     legacyHeaders: false,
   }),
 );
+
 app.get("/api/markets", (_, res) => res.json(snapshot()));
+// Share a compact sample of existing session observations across all visitors.
+// No extra provider requests, and no interpolated prices for markets without bars.
+let ribbon: { at: number; trends: TickerTrends } | undefined;
+app.get("/api/ticker-trends", (_, res) => {
+  if (!ribbon || Date.now() - ribbon.at >= 30000) {
+    const trends: TickerTrends = {};
+    for (const id of majorIndices) {
+      const quote = cache.get(id);
+      if (!quote || quote.frequency === "eod") continue;
+      const points = history(id, quote.sessionDate);
+      const n = Math.min(56, points.length);
+      if (n < 2) continue;
+      const levels = Array.from({length:n}, (_, i) => points[Math.round(i*(points.length-1)/(n-1))].v);
+      trends[id] = { sessionDate: quote.sessionDate, levels };
+    }
+    ribbon = { at: Date.now(), trends };
+  }
+  res.set("Cache-Control", "public, max-age=30").json(ribbon.trends);
+});
+app.get("/api/weekly-closes", (_, res) => res.set("Cache-Control", "public, max-age=60").json(weeklyCloses()));
+app.get("/api/returns", (_, res) => res.json(periodReturns()));
+app.get("/api/markets/:id/history", (req,res)=>{
+  const m=markets.find(m=>m.id===req.params.id);
+  if(!m){res.status(404).json({error:"Unknown market"});return;}
+  const end=DateTime.now().setZone(m.timezone);
+  const starts={"1M":end.minus({months:1}),"6M":end.minus({months:6}),YTD:end.startOf("year"),"1Y":end.minus({years:1})};
+  const range=req.query.range??"1M";
+  if(typeof range!=="string" || !Object.hasOwn(starts,range)){res.status(400).json({error:"Choose 1M, 6M, YTD or 1Y"});return;}
+  const bars=dailyBars(m.id,starts[range as keyof typeof starts].toISODate()!,end.toISODate()!);
+  res.json({id:m.id,range,bars});
+});
 app.get("/api/markets/:id/intraday", (req, res) => {
   const m = markets.find((m) => m.id === req.params.id);
   if (!m) {
@@ -346,15 +393,29 @@ app.get("/api/events", (req, res) => {
 app.use("/api", (_, res) =>
   res.status(404).json({ error: "Unknown API endpoint" }),
 );
-const dist = resolve(root, "client/dist");
-if (existsSync(dist)) {
+app.get("/login", (req, res) => {
+  const market = req.query.market;
+  res.redirect(302, typeof market === "string" && /^[a-z0-9_-]{1,80}$/i.test(market) ? "/?market=" + market : "/");
+});
+if (built) {
+  // Keep the provider's preview URL out of search results, even after attaching a custom domain.
+  const previewHost = process.env.RENDER_EXTERNAL_HOSTNAME;
+  if (previewHost) app.use((req, res, next) => {
+    if (req.hostname === previewHost) res.set("X-Robots-Tag", "noindex");
+    next();
+  });
+  // Serve route-specific titles, social cards and canonical URLs before React loads.
+  app.get(["/heatmap", "/screener", "/compare", "/hours", "/calendar", "/watchlist", "/settings", "/status"], (req, res) => {
+    const page = req.path.slice(1).replace(/\/$/, "").toLowerCase();
+    res.sendFile(page + ".html", { root: dist, headers: { "Cache-Control": "no-cache" } });
+  });
   app.use("/assets", express.static(resolve(dist, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
   app.use(express.static(dist, {
     setHeaders: (res, path) => {
-      if (path.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+      if (path.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
     },
   }));
-  app.get("/{*path}", (_, res) => res.sendFile(resolve(dist, "index.html"), { headers: { "Cache-Control": "no-cache" } }));
+  app.get("/{*path}", (_, res) => res.status(404).sendFile(resolve(dist, "404.html"), { headers: { "Cache-Control": "no-cache" } }));
 }
 const port = Number(process.env.PORT || 4100),
   server = app.listen(port, process.env.HOST || "127.0.0.1", () => {

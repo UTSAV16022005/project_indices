@@ -6,6 +6,7 @@ COPY server/package.json server/
 RUN npm ci --no-audit
 COPY . .
 ARG PUBLIC_ORIGIN
+ARG RENDER_EXTERNAL_URL
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime
@@ -22,5 +23,5 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
 EXPOSE 4100
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 CMD ["node", "server/dist/server/src/index.js"]
