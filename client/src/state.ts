@@ -142,7 +142,37 @@ export function matches(
     marketMatches(m, s.search)
   );
 }
+// Shared hosts can buffer or terminate long-running event streams.
+// On those deployments, reuse the same market snapshot without holding a worker open.
+function connectByPolling() {
+  const controller = new AbortController();
+  let timer: number | undefined;
+  async function refresh() {
+    try {
+      const response = await fetch("/api/markets", {
+        cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      });
+      if (!response.ok) throw Error();
+      const snapshot: Snapshot = await response.json();
+      if (controller.signal.aborted) return;
+      useStore.getState().snapshot(snapshot);
+      useStore.setState({ connected: true });
+    } catch {
+      if (!controller.signal.aborted)
+        useStore.setState({ connected: false, loadFailed: !useStore.getState().hasSnapshot });
+    }
+    if (!controller.signal.aborted) timer = window.setTimeout(refresh, 20_000);
+  }
+  void refresh();
+  return () => {
+    controller.abort();
+    window.clearTimeout(timer);
+  };
+}
+
 export function connect() {
+  if (document.documentElement.dataset.transport === "poll") return connectByPolling();
   const source = new EventSource("/api/events");
   let active = true;
   fetch("/api/markets")

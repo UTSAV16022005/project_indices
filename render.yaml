@@ -10,11 +10,7 @@ services:
     dockerContext: .
     autoDeployTrigger: "off"
     healthCheckPath: /healthz
-    domains:
-      - marketatlas.online
     envVars:
-      - key: PUBLIC_ORIGIN
-        value: https://marketatlas.online
       - key: HOST
         value: 0.0.0.0
       - key: NODE_ENV

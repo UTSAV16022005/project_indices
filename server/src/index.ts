@@ -398,6 +398,12 @@ app.get("/login", (req, res) => {
   res.redirect(302, typeof market === "string" && /^[a-z0-9_-]{1,80}$/i.test(market) ? "/?market=" + market : "/");
 });
 if (built) {
+  // Keep the provider's preview URL out of search results, even after attaching a custom domain.
+  const previewHost = process.env.RENDER_EXTERNAL_HOSTNAME;
+  if (previewHost) app.use((req, res, next) => {
+    if (req.hostname === previewHost) res.set("X-Robots-Tag", "noindex");
+    next();
+  });
   // Serve route-specific titles, social cards and canonical URLs before React loads.
   app.get(["/heatmap", "/screener", "/compare", "/hours", "/calendar", "/watchlist", "/settings", "/status"], (req, res) => {
     const page = req.path.slice(1).replace(/\/$/, "").toLowerCase();

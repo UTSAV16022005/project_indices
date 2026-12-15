@@ -1,31 +1,34 @@
-# Launch MarketAtlas
+# Launch MarketAtlas on Namecheap
 
-The public origin is [marketatlas.online](https://marketatlas.online/). The React client, API, market polling and server-sent events run together in one Node service. Keep one process per SQLite file.
+## First deployment
 
-## Deploy a preview
+1. Use **Hosting List → Go to cPanel → Setup Node.js App → Create Application**. Select Node.js 24 and Production. Enter `marketatlas` as the application root, select `marketatlas.site` with an empty path and set the startup file to `app.js`. Leave environment variables empty. Click **Create**. [Namecheap Node.js setup](https://www.namecheap.com/support/knowledgebase/article.aspx/10047/2182/how-to-work-with-the-setup-nodejs-app-plugin/)
+2. Open **File Manager → Home → marketatlas**. Upload `output/marketatlas-cpanel.zip` and extract it directly into that directory, replacing the cPanel sample `app.js`. Check that `app.js`, `package.json`, `server` and `client` sit together. Keep the cPanel-managed `node_modules` link intact. Keep the application outside `public_html`.
+3. Return to **Setup Node.js App**, edit the application and select **Run NPM Install**, then **Restart**. The package includes the compiled client and server. There is no need to run a build on the host. [Namecheap deployment guide](https://www.namecheap.com/support/knowledgebase/article/10853/27/how-to-host-a-nodejs-app-on-shared-hosting-cpanel/)
+4. Check **Namecheap SSL** in cPanel. Wait for a valid certificate before enabling HTTPS redirects or sharing the URL. See the [included certificate terms](https://www.namecheap.com/support/knowledgebase/article.aspx/9927/2218/1year-free-cpanel-standard-ssl-certificate-offer/).
+5. Check [health](https://marketatlas.site/healthz) for `{"ready":true}`, confirm [provider status](https://marketatlas.site/api/status) shows `demo: false`, then test [a market deep link](https://marketatlas.site/?market=jpn). Check actual quote dates and coverage and review display permissions for data feeds before public use.
 
-1. Confirm the domain spelling, registration status, contact email and nameservers in [Hostinger](https://hpanel.hostinger.com/). If Hostinger requests email verification, use the owner's inbox. Keep verification links and credentials private.
-2. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/UTSAV16022005/project_indices/tree/codex/atlas-accounts) and review the service before deploying. If the branch picker appears, select the branch that contains this file and `render.yaml`. You can also create a [Blueprint](https://dashboard.render.com/blueprints) from the repository and select that branch.
-3. The Blueprint creates one free Docker web service in Singapore, with automatic deploys disabled. Check the price shown before confirming. The service uses the existing Dockerfile, binds to the platform port and checks readiness at `/healthz`. No MongoDB or login credentials are required. The Blueprint assumes one trusted proxy hop. Check the request path if adding another proxy.
-4. Open the service URL assigned by Render. Check `/healthz`, `/api/status` and the data status page. Confirm that demo mode is off, check actual coverage and observation dates, and test the event stream. Data access can differ by hosting network. Review display and redistribution permissions for the feeds you enable before a public launch.
+The cPanel package refreshes the market list through HTTP snapshots every 20 seconds after the previous request completes. Shared hosts may put idle apps to sleep. Historical observations are collected only while the server is active. Use one process per database, keep the writable database at `server/data/markets.sqlite` outside the web root and back it up before updates. If the host cannot keep up with traffic or uninterrupted polling is essential, use an always-on Node service with persistent storage.
 
-[Free Render services](https://render.com/docs/free) sleep after idle periods. Polling pauses and the SQLite cache and collected history can be lost at restart, redeploy or spin-down. The service seeds available observations again at startup. Watchlists stay in each browser. For sustained use, choose an always-on plan with a [persistent disk](https://render.com/docs/disks) mounted at `/data` and back up `/data/markets.sqlite`. Confirm costs first.
+## Build a fresh ZIP
 
-## Connect the domain
+Use Node 24, npm and Python 3.10 or newer. From the repository root run the commands below. Use `py` in place of `python3` on Windows. Set `PUBLIC_ORIGIN` to the verified HTTPS origin before building if it differs from the default `https://marketatlas.site` and update the packaging check for that domain.
 
-Use the [Render custom domain panel](https://render.com/docs/custom-domains) for the deployed service. The Blueprint specifies the root domain. Verify the panel also shows the www redirect. Save a copy of current DNS records before editing them. Use [Hostinger DNS](https://www.hostinger.com/support/1583249-how-to-manage-dns-records-at-hostinger/) if the domain uses Hostinger's nameservers. Otherwise, edit the authoritative DNS provider.
+```sh
+npm ci
+npm test
+npm run build
+python3 scripts/package-cpanel.py
+```
 
-| Type | Name | Value |
-| --- | --- | --- |
-| A | @ | `216.24.57.1` for Render, subject to the current service instructions |
-| CNAME | www | The exact hostname shown on the service, ending in `.onrender.com`, without a scheme or path |
-
-Follow the [current DNS instructions](https://render.com/docs/configure-other-dns) if the service panel differs. Resolve conflicts only for these web hostnames. Preserve unrelated records, especially mail and verification records. Wait for Render to verify the domain and issue HTTPS certificates. Confirm both URLs reach the app with HTTPS and www redirects to the root. Check a direct link such as [Japan](https://marketatlas.online/?market=jpn).
+Only the server runtime dependencies are installed by cPanel. The ZIP excludes API keys, local databases, tests, workspace dependencies and local environment files. It uses the existing built-in SQLite fallback in Node. Rebuild from a clean checkout for each release. Keep a copy of the previous ZIP to allow a rollback. Do not replace the database during deployment.
 
 ## Submit for indexing
 
-Verify ownership of the domain in [Google Search Console](https://search.google.com/search-console/). Add the TXT value that Google provides at the DNS provider without replacing other TXT records. Once [robots.txt](https://marketatlas.online/robots.txt) and the [sitemap](https://marketatlas.online/sitemap.xml) are public, submit `https://marketatlas.online/sitemap.xml` in the Sitemaps report. Check the home page in URL Inspection. [Google's sitemap guide](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) explains discovery and indexing.
+Once HTTPS works, add `marketatlas.site` as a domain property in [Google Search Console](https://search.google.com/search-console/). Copy the Google verification TXT record into **cPanel → Domains → Zone Editor → Manage → Add Record**. Preserve all other TXT and mail records. [Namecheap DNS guide](https://www.namecheap.com/support/knowledgebase/article.aspx/9256/29/how-to-edit-dns-zone-in-cpanel/)
 
-## Updates
+After verification, check [robots.txt](https://marketatlas.site/robots.txt) and submit [the sitemap](https://marketatlas.site/sitemap.xml) in Search Console. Check the home page with URL Inspection. [Google sitemap guide](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
 
-Deploy a tested revision manually in the hosting dashboard. Confirm the active deployment matches the intended Git commit. A new `PUBLIC_ORIGIN` requires a rebuild. For a rollback, restore the previous deployment and confirm the health check, pages and quote status again.
+## Optional Render preview
+
+The optional [Render Blueprint](../render.yaml) creates a free Docker preview with automatic deployments disabled. It uses the assigned Render URL without connecting the custom domain. Preview pages send an X-Robots-Tag header requesting exclusion from search. The [free plan](https://render.com/docs/free) pauses when idle and can lose SQLite history on restart. This preview is independent of the Namecheap deployment.

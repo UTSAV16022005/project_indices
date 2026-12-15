@@ -6,6 +6,7 @@ COPY server/package.json server/
 RUN npm ci --no-audit
 COPY . .
 ARG PUBLIC_ORIGIN
+ARG RENDER_EXTERNAL_URL
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime

@@ -4,7 +4,7 @@ import tailwind from "@tailwindcss/vite";
 import { siteMetadata } from "./site-metadata";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, "..", "");
-  const publicOrigin = process.env.PUBLIC_ORIGIN || env.PUBLIC_ORIGIN;
+  const publicOrigin = process.env.PUBLIC_ORIGIN || env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL;
   return {
     plugins: [
       react(),

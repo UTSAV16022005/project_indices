@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import { startDemo } from "../server/tests/demo-server";
 
 test("MarketAtlas serves canonical pages and a sitemap before React runs", async ({ request }) => {
-  const server = await startDemo();
+  const server = await startDemo({ RENDER_EXTERNAL_HOSTNAME: "preview.onrender.com" });
   try {
     const read = (path: string) => request.get(server.url + path);
+    const preview = await request.get(server.url + "/", { headers: { Host: "preview.onrender.com" } });
+    expect(preview.headers()["x-robots-tag"]).toBe("noindex");
     const health = await read("/healthz");
     expect(health.status()).toBe(200);
     expect(await health.json()).toEqual({ ready: true });
@@ -22,6 +24,7 @@ test("MarketAtlas serves canonical pages and a sitemap before React runs", async
       expect(url.origin).toBe(origin);
       const response = await read(url.pathname + "?source=test");
       expect(response.status()).toBe(200);
+      expect(response.headers()["x-robots-tag"]).toBeUndefined();
       const html = await response.text();
       expect(html.includes('href="/maps/50m.json"')).toBe(url.pathname === "/");
       expect(html.includes('href="/maps/110m.json"')).toBe(url.pathname === "/");

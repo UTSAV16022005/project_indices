@@ -41,7 +41,7 @@ const routes: Record<string, Page> = {
 };
 
 export function siteMetadata(publicOrigin?: string): Plugin {
-  const base = new URL(publicOrigin || "https://marketatlas.online");
+  const base = new URL(publicOrigin || "https://marketatlas.site");
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password ||
       base.pathname !== "/" || base.search || base.hash) {
     throw Error("PUBLIC_ORIGIN must be an HTTP(S) origin without credentials, path or query.");
